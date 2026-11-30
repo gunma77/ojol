@@ -38,7 +38,7 @@ Diketahui **belum sesuai ADR-10** (pekerjaan berikutnya):
 | Validator level (E10) | belum terlihat; wajib menurut ADR-01 dan ADR-10 |
 | Editor | pewarnaan belum mencakup kata kunci dan kondisi; `autoCapitalize`/`autoCorrect` belum dimatikan |
 | Progres | status gembok harus dihitung dari bintang (level pertama selalu terbuka; level berikutnya terbuka jika level sebelumnya ≥ 1★), bukan disimpan sebagai `unlocked`; jika `store/progress.ts` masih menyimpan `unlocked`, hapus dan ganti dengan fungsi penghitung |
-| Lingkungan | emulator meminta bundel dari alamat Metro lama; lint gagal di `use-color-scheme.web.ts` |
+| Lingkungan | lint gagal di `use-color-scheme.web.ts` |lint gagal di `use-color-scheme.web.ts` |
 | Verifikasi | alur utama belum diuji di emulator/perangkat |
  
 ## 5. Tech Stack
@@ -176,6 +176,7 @@ npm install
 npx expo run:android                       # buat dan pasang development build
 adb reverse tcp:8081 tcp:8081              # arahkan emulator/HP ke Metro lokal
 npx expo start --dev-client --localhost    # jalankan Metro
+npm run android:dev                        # siapkan reverse, Metro lokal, dan buka emulator
 npm test                                   # tes unit engine
 npx expo run:android --variant release     # uji build yang membundel JS sendiri
 ```
