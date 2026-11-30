@@ -1,4 +1,4 @@
-import { EngineError, KEYWORDS, CONDITIONS, type Token, type Keyword, type Condition } from './types';
+import { EngineError, KEYWORDS, CONDITIONS, type Token } from './types';
 
 const punctuation = new Set(['(', ')', ';']);
 

@@ -178,6 +178,7 @@ adb reverse tcp:8081 tcp:8081              # arahkan emulator/HP ke Metro lokal
 npx expo start --dev-client --localhost    # jalankan Metro
 npm run android:dev                        # siapkan reverse, Metro lokal, dan buka emulator
 npm test                                   # tes unit engine
+npm run check                              # lint, typecheck, dan tes berurutan
 npx expo run:android --variant release     # uji build yang membundel JS sendiri
 ```
  

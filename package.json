@@ -49,6 +49,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "check": "npm run lint && npx tsc --noEmit && npm test -- --runInBand",
     "test": "jest"
   },
   "jest": {
