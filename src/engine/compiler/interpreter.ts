@@ -29,6 +29,17 @@ export function interpret(program: Program, level: LevelData) {
   let statementsExecuted = 0;
   const trajectory: TrajectoryStep[] = [];
 
+  const consumeExecutionBudget = (line: number) => {
+    statementsExecuted++;
+    if (statementsExecuted > maxStatements) {
+      throw new EngineError(
+        'E07',
+        line,
+        `Baris ${line}: program berjalan terlalu lama. Batas perintah terlampaui. Mungkin ada infinite loop?`,
+      );
+    }
+  };
+
   const addStep = (
     action: TrajectoryStep['action'],
     line: number,
@@ -71,14 +82,7 @@ export function interpret(program: Program, level: LevelData) {
   const executeStatement = (statement: Statement) => {
     if (crashed) return;
 
-    statementsExecuted++;
-    if (statementsExecuted > maxStatements) {
-      throw new EngineError(
-        'E07',
-        statement.line,
-        `Baris ${statement.line}: program berjalan terlalu lama. Batas perintah terlampaui. Mungkin ada infinite loop?`,
-      );
-    }
+    consumeExecutionBudget(statement.line);
 
     if (statement.type === 'CallExpression') {
       if (statement.name === 'belokKanan') {
@@ -132,18 +136,12 @@ export function interpret(program: Program, level: LevelData) {
     } else if (statement.type === 'RepeatStatement') {
       for (let i = 0; i < statement.count; i++) {
         if (crashed) break;
+        consumeExecutionBudget(statement.line);
         executeBlock(statement.body);
       }
     } else if (statement.type === 'WhileStatement') {
       while (checkCondition(statement.condition) && !crashed) {
-        statementsExecuted++;
-        if (statementsExecuted > maxStatements) {
-          throw new EngineError(
-            'E07',
-            statement.line,
-            `Baris ${statement.line}: infinite loop terdeteksi pada 'selama'.`,
-          );
-        }
+        consumeExecutionBudget(statement.line);
         executeBlock(statement.body);
       }
     }

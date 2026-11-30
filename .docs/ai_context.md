@@ -1,141 +1,200 @@
 # AI Context — CodePath: Ojol Edition
-
-File ini memberi konteks singkat bagi asisten AI (dan kontributor baru) agar bekerja konsisten dengan keputusan proyek. Sumber kebenaran: `prd.md`, `technical.md`, dan Project Documentation v2.0 (SRS, SDD, SPMP).
-
-> **[Usulan]** = belum ada di dokumen sumber. **[Belum diputuskan]** = jangan diasumsikan; tanyakan dulu. Kode `OQ-xx` merujuk ke `prd.md`.
-
+ 
+Konteks ringkas untuk asisten AI (Copilot dan lainnya) serta kontributor baru. Baca file ini sebelum mengubah kode.
+ 
 ---
-
+ 
 ## 1. Ringkasan
-
-Aplikasi mobile Android **offline-first** untuk melatih logika pemrograman. Siswa mengetik **pseudocode**, kompilator mini mengubahnya menjadi **Trajectory Array**, lalu motor ojol bergerak di **peta 2D nyata**. Hasil dinilai 0–3 bintang berdasarkan jumlah baris kode (LOC).
-
-## 2. Status
-
-Fondasi compiler, fixture level, editor, peta/animasi, penilaian LOC, progres lokal, dan daftar level telah tersedia. Development build Android berhasil dibuat; verifikasi tampilan peta/animasi, keyboard, dan operasi offline masih memerlukan pengecekan manual.
-
-## 3. Tech Stack
-
+ 
+CodePath: Ojol Edition adalah game pemrograman berbasis teks yang memvisualisasikan eksekusi pseudocode sebagai perjalanan ojek di peta nyata Bandung, untuk melatih siswa SMA kelas X memahami urutan, percabangan, dan perulangan melalui umpan balik visual langsung. Aplikasi Android, 100% offline. Hasil dinilai 0–3 bintang berdasarkan jumlah baris kode (LOC).
+ 
+## 2. Sumber Kebenaran dan Prioritas
+ 
+Urutan prioritas jika ada pertentangan:
+ 
+1. **`adr.md`** — keputusan final. ADR-10 adalah spesifikasi bahasa dan struktur kontrol v1.
+2. **`engine/compiler/types.ts`** — kontrak data dan daftar kata (`COMMAND_NAMES`, `KEYWORDS`, `CONDITIONS`).
+3. `technical.md` → `design.md` → `prd.md`.
+Catatan status: `technical.md`, `design.md`, dan `prd.md` **belum diselaraskan** dengan ADR-10. Jika isinya bertentangan dengan ADR-10 (misalnya nama `belok_kanan`, pesan "lupa titik koma", atau sintaks `lain {`), ikuti ADR-10.
+ 
+Jika kode bertentangan dengan ADR, **ADR yang benar**: laporkan perbedaannya dan perbaiki kode, jangan mengubah ADR.
+ 
+## 3. Pembuat Keputusan
+ 
+Keputusan desain dan cakupan diambil oleh pemilik proyek. Jika sebuah tugas memerlukan keputusan yang tidak ada di `adr.md`, **berhenti dan ajukan opsi** beserta dampaknya. Jangan menebak, dan jangan menerapkan hal bertanda **[Usulan]** atau **[Belum diputuskan]** tanpa konfirmasi.
+ 
+## 4. Status Saat Ini
+ 
+Sudah ada: fondasi compiler (lexer, parser, interpreter dengan `jika`, `jikaTidak`, `ulang`, `selama`, dan kondisi), fixture level, editor, peta/animasi, penilaian LOC, progres lokal, daftar level, dan development build Android.
+ 
+Diketahui **belum sesuai ADR-10** (pekerjaan berikutnya):
+ 
+| Area | Celah |
+|---|---|
+| Parser | rentang `ulang` 1–99 belum dicek; dua statement sebaris bisa lolos jika yang kedua diawali kata kunci; tata letak blok belum ketat (`{` di baris lain, isi blok sebaris, `jikaTidak` terpisah dari `}`); blok kosong diterima; `()` setelah kondisi belum diterima; `allowed_controls` belum dicek; E03/E04 dipakai untuk galat yang bukan tanda kurung; nomor baris E08 memakai baris awal statement; petunjuk huruf besar-kecil terlalu luas |
+| Lexer | belum ada petunjuk untuk kata kunci/kondisi yang salah kapital |
+| Interpreter | belum ada `belumDiTujuan`, varian peta, dan trajectory parsial untuk E07; logika pencarian ruas masih ganda |
+| Types | belum ada `allowed_controls`, `variants`, `RunStatus`, kontrak hasil per varian, dan kode E11–E15 |
+| Validator level (E10) | belum terlihat; wajib menurut ADR-01 dan ADR-10 |
+| Editor | pewarnaan belum mencakup kata kunci dan kondisi; `autoCapitalize`/`autoCorrect` belum dimatikan |
+| Progres | status gembok harus dihitung dari bintang (level pertama selalu terbuka; level berikutnya terbuka jika level sebelumnya ≥ 1★), bukan disimpan sebagai `unlocked`; jika `store/progress.ts` masih menyimpan `unlocked`, hapus dan ganti dengan fungsi penghitung |
+| Lingkungan | emulator meminta bundel dari alamat Metro lama; lint gagal di `use-color-scheme.web.ts` |
+| Verifikasi | alur utama belum diuji di emulator/perangkat |
+ 
+## 5. Tech Stack
+ 
 | Bagian | Teknologi |
 |---|---|
 | Framework | React Native (Expo), TypeScript |
-| Peta | MapLibre React Native + extract GeoJSON OpenStreetMap offline (ADR-06) |
+| Peta | `@maplibre/maplibre-react-native` + GeoJSON OSM lokal `src/data/maps/bandung-roads.json` (ADR-06) |
 | Animasi | Reanimated |
 | State | React state |
 | Persistensi | AsyncStorage |
-| Build | EAS Build (`.apk`) |
+| Build | EAS Build (`.apk`), profil `preview` |
 | Platform | Android ≥ 8.0 |
-
-## 4. Arsitektur (3 lapisan)
-
-1. **Presentation Layer**: komponen React Native, peta, editor teks (`TextInput` multiline + overlay highlighting).
-2. **Compiler Engine Layer**: TypeScript murni. `lexer.ts` → `parser.ts` → `interpreter.ts`.
-3. **State & Persistence Layer**: React state + AsyncStorage (draf skrip, bintang, status level).
-
-Alur data:
-
+ 
+MapLibre memerlukan **development build**; Expo Go tidak bisa dipakai.
+ 
+## 6. Arsitektur dan Alur Data
+ 
 ```
-teks → Lexer → Token[] → Parser → AST → Interpreter → TrajectoryStep[] → Animator (peta)
-                                                    └→ Scoring (LOC, tujuan) → bintang
+teks ─► Lexer ─► Token[] ─► Parser ─► AST ─┬─► Interpreter (per varian) ─► RunSummary[] ─► Animator (peta)
+                                           │
+                                           └─► LOC ─► Scoring (ADR-05) ─► bintang
 ```
-
-## 5. Peta Direktori
-
+ 
+- **Compiler Engine** (`src/engine/`) adalah TypeScript murni: tidak boleh mengimpor React, React Native, pustaka peta, atau storage.
+- UI boleh mengimpor dari engine (misalnya daftar kata untuk pewarnaan sintaks), tidak sebaliknya.
+- Animator hanya memutar trajectory; semua logika ada di engine.
+## 7. Peta Direktori
+ 
 ```
 src/
 ├─ components/
-│  └─ editor/           # CodeEditor.tsx, keyboard handling   (dari SDD)
+│  ├─ editor/        # CodeEditor.tsx, penanganan keyboard
+│  ├─ game/          # GameScreen.tsx
+│  ├─ level/         # daftar level dan status gembok
+│  └─ map/           # MapLibre dan animasi motor
+├─ data/
+│  ├─ levels/        # JSON level
+│  └─ maps/          # bandung-roads.json
 ├─ engine/
-│  └─ compiler/         # lexer.ts, parser.ts, interpreter.ts (dari SDD)
-├─ components/map/      # MapLibre + animasi motor
-├─ store/               # AsyncStorage untuk progres dan draf
-├─ data/levels/         # JSON level
-└─ types/               # [Usulan] Token, AST, TrajectoryStep
+│  ├─ compiler/      # types.ts, lexer.ts, parser.ts, interpreter.ts
+│  └─ scoring.ts     # LOC → bintang
+└─ store/progress.ts # progres dan draf (AsyncStorage)
 ```
-
-## 6. Kontrak Data Inti
-
+ 
+## 8. Bahasa Pseudocode (ringkas; rinciannya di ADR-10)
+ 
+| Jenis | Nilai |
+|---|---|
+| Perintah | `maju(n)`, `mundur(n)`, `belokKanan()`, `belokKiri()`, `putarBalik()` |
+| Kata kunci | `jika`, `jikaTidak`, `ulang`, `selama` |
+| Kondisi | `adaJalanDiDepan`, `adaJalanDiKiri`, `adaJalanDiKanan`, `diTujuan`, `belumDiTujuan` |
+ 
+Aturan inti:
+- camelCase, peka huruf besar-kecil; komentar `#`; `;` opsional di akhir statement perintah.
+- Satu statement per baris. `maju`/`mundur`/`ulang` memakai bilangan bulat 1–99; perintah belok tidak memakai angka.
+- Tata letak blok **ketat**: `{` di akhir baris pembuka, isi blok di baris baru, `}` sendiri di satu baris, kecuali `} jikaTidak {`.
+- `()` setelah kondisi opsional. Blok kosong dilarang.
+- Tidak ada di v1: else-if, `!`, `&&`, `||`, variabel, perbandingan.
+- Ketersediaan per level: perintah lewat `allowed_commands`, struktur kontrol lewat `allowed_controls`.
+```
+selama (belumDiTujuan) {
+  jika (adaJalanDiDepan) {
+    maju(1)
+  } jikaTidak {
+    belokKanan()
+  }
+}
+```
+ 
+## 9. Semantik Gerak dan Kondisi (ADR-01, ADR-10)
+ 
+- Motor selalu berada di simpul dengan bearing (derajat kompas, dinormalisasi 0–359; belok kanan = +90°).
+- `maju(n)`: n kali pindah lewat ruas keluar yang paling searah bearing dalam ±45°; bearing tidak berubah. `mundur(n)`: sama untuk bearing + 180°.
+- Belok mengubah bearing di tempat dan menghasilkan satu langkah `TURN`.
+- Tidak ada ruas dalam toleransi → `CRASH` di simpul terakhir yang sah.
+- Kondisi memakai pencarian ruas yang **sama** dengan gerakan, tidak menggerakkan motor, dan tidak menghasilkan langkah.
+- Ruas yang tertutup di varian aktif dianggap tidak ada.
+- Tujuan tercapai hanya jika **posisi akhir** = `goal`.
+- Batas statement: 500 bawaan (`max_statements`), dihitung per varian. Jika terlampaui, trajectory parsial tetap dianimasikan, lalu E07 ditampilkan.
+## 10. Penilaian dan LOC
+ 
+- LOC = baris berisi statement perintah, pembuka blok, atau `} jikaTidak {`. Tidak dihitung: `}` sendiri, baris kosong, baris komentar.
+- Dengan T = `optimal_loc`: 3★ jika LOC ≤ T; 2★ jika LOC ≤ ceil(1.5 × T); selain itu 1★. `star_thresholds` di level menimpa rumus ini.
+- 0★ jika ada galat, CRASH, batas terlampaui, atau ada varian yang tidak sampai tujuan. Hanya bintang terbaik yang disimpan.
+## 11. Kontrak Data
+ 
+Sumber: `engine/compiler/types.ts`. Bentuk target menurut ADR-10:
+ 
 ```ts
-type TokenType = 'IDENTIFIER' | 'NUMBER' | 'PUNCTUATION' | 'NEWLINE' | 'EOF';
-interface Token { type: TokenType; value: string; line: number }
-
-interface CallExpression {            // contoh: maju(3)
-  type: 'CallExpression';
-  name: string;                        // 'maju'
-  arguments: number[];                 // [3]
-  line: number;                        // [Usulan] untuk pesan error
+type RunStatus = 'FINISHED' | 'CRASH' | 'LIMIT';
+ 
+interface RunSummary {
+  variantId: string;
+  status: RunStatus;
+  trajectory: TrajectoryStep[];
+  finalNode: string;
+  finalBearing: number;
+  reachedGoal: boolean;
+  crashed: boolean;
+  limitLine?: number;
 }
-
-interface TrajectoryStep {
-  stepIndex: number;
-  action: 'MOVE' | 'TURN' | 'CRASH';
-  coordinate: [number, number];        // [longitude, latitude]
-  bearing: number;                     // 0–360
-}
+ 
+type CompileResult =
+  | { ok: true; loc: number; success: boolean; runs: RunSummary[] }
+  | { ok: false; loc: number; error: CompileError };
 ```
-
-Level (JSON): `level_id`, `title`, `allowed_commands`, `optimal_loc`, `start`, `goal`, `nodes`, `edges`; lihat ADR-08.
-
-## 7. Bahasa Pseudocode (versi dokumen sumber)
-
-```
-maju(3)
-belokKanan()
-```
-
-- Perintah dasar: `maju(n)`, `mundur(n)`, `belokKanan()`, `belokKiri()`, `putarBalik()`; level membatasi lewat `allowed_commands`.
-- Sintaks: satu perintah per baris, titik koma opsional, argumen gerak wajib 1–99, komentar `#`, nama camelCase yang case-sensitive (ADR-02/04).
-- Percabangan dan perulangan masuk cakupan v1 (ADR-09), tetapi sintaks final, kondisi/sensor, dan batas loop harus disepakati sebelum implementasi compiler.
-
-## 8. Aturan Kerja untuk AI
-
+ 
+- Koordinat di engine selalu `[longitude, latitude]`; konversi hanya di lapisan peta.
+- `geometry` pada ruas mengikuti arah `from` → `to`; ruas balik memiliki geometri terbalik sendiri.
+- Kesalahan sintaks berhenti pada galat pertama. Kode galat lengkap ada di ADR-10 §10.10 dan `technical.md`.
+## 12. Aturan Kerja untuk AI
+ 
 **Lakukan**
-
-- Jaga **Compiler Engine** sebagai TypeScript murni: tanpa impor React Native, tanpa akses peta atau storage.
-- Pisahkan tahap Lexer, Parser, dan Interpreter; tiap tahap punya tes sendiri.
-- Setiap kesalahan sintaks membawa **nomor baris** dan pesan berbahasa Indonesia yang ramah.
-- Interpreter memberlakukan **batas langkah** (FR-08) dan mendeteksi CRASH (FR-07).
-- Koordinat di engine memakai `[longitude, latitude]`; ubah ke format pustaka peta hanya di lapisan peta.
-- Tulis tes unit untuk setiap perubahan pada engine; pantau NFR-01 (≤ 100 ms).
-- Tandai asumsi baru sebagai **[Usulan]** di dokumen, bukan mengubah kontrak diam-diam.
-
+- Baca ADR yang relevan sebelum mengubah engine.
+- Jaga engine tetap murni dan setiap tahap (lexer, parser, interpreter, scoring, validator) punya tes unit sendiri.
+- Setiap galat membawa nomor baris token yang melanggar dan pesan Bahasa Indonesia yang ramah.
+- Ambil daftar perintah, kata kunci, dan kondisi hanya dari `types.ts`; jangan menyalinnya ke file lain.
+- Pantau NFR-01: kompilasi skrip 50 baris ≤ 100 ms.
+- Jalankan lint, typecheck, dan tes sebelum menyatakan tugas selesai.
+- Tulis perbedaan kode dengan ADR yang ditemukan sebagai catatan, bukan perubahan diam-diam.
 **Jangan**
-
 - Jangan memakai `eval` atau `new Function` pada skrip siswa.
-- Jangan menambah perintah atau sintaks di luar yang disepakati.
-- Jangan menambah backend, akun, atau panggilan jaringan (aplikasi 100% offline).
-- Jangan menaruh penjelasan materi pelajaran di dalam aplikasi; hanya petunjuk pemakaian dan referensi perintah **[Usulan]**.
-- Jangan mengubah kontrak `Token`, `AST`, `TrajectoryStep` tanpa persetujuan Lead Architect (SPMP).
-- Jangan menebak jawaban untuk hal yang bertanda **[Belum diputuskan]**; ajukan pertanyaan.
-
-## 9. Perintah Umum
-
-Berlaku setelah proyek diinisialisasi (WBS 1.1); sesuaikan dengan `package.json`.
-
+- Jangan menambah perintah, kata kunci, kondisi, atau sintaks di luar ADR.
+- Jangan mengubah kontrak di `types.ts` tanpa ADR yang mendasarinya.
+- Jangan menambah backend, akun, atau panggilan jaringan.
+- Jangan menaruh penjelasan materi pelajaran di aplikasi; hanya petunjuk pemakaian dan referensi perintah.
+- Jangan meninggalkan komentar ragu-ragu atau kode mati di engine.
+## 13. Perintah Umum
+ 
+Sesuaikan dengan `package.json`.
+ 
 ```bash
 npm install
-npx expo start            # jalankan dev server
-npx expo run:android      # development build (diperlukan jika memakai pustaka peta native)
-npm test                  # tes unit engine
+npx expo run:android                       # buat dan pasang development build
+adb reverse tcp:8081 tcp:8081              # arahkan emulator/HP ke Metro lokal
+npx expo start --dev-client --localhost    # jalankan Metro
+npm test                                   # tes unit engine
+npx expo run:android --variant release     # uji build yang membundel JS sendiri
 ```
-
-## 10. Glosarium
-
+ 
+## 14. Glosarium
+ 
 | Istilah | Arti |
 |---|---|
-| Pseudocode | Bahasa teks fiktif yang mirip bahasa natural untuk melatih algoritma |
-| Lexer | Memecah teks menjadi token |
-| Parser | Memvalidasi tata bahasa dan membentuk AST |
-| AST | Pohon sintaks abstrak |
-| Interpreter | Menelusuri AST dan menghasilkan Trajectory Array |
-| Trajectory Array | Daftar langkah (koordinat, aksi, bearing) untuk animasi |
-| LOC | Jumlah baris kode, dipakai untuk penilaian efisiensi |
-| CRASH | Motor keluar dari jalur yang diizinkan |
-
-## 11. Pertanyaan Terbuka yang Mempengaruhi Kode
-
-OQ-07 diputuskan masuk v1 di ADR-09. OQ-08 diputuskan: SMA kelas X dan satu level per materi; jumlah akhir mengikuti daftar materi. OQ-01 sampai OQ-06 dan OQ-09 telah diputuskan dalam `adr.md`.
-
-## 12. Dokumen Terkait
-
-`prd.md` · `design.md` · `technical.md` · `todo.md` · `readme.md`
+| Simpul (node) | Persimpangan atau titik pada graf level |
+| Ruas (edge) | Jalan berarah antar dua simpul, dengan bearing dan geometri |
+| Bearing | Arah hadap motor dalam derajat kompas |
+| Varian | Versi peta level dengan ruas tertutup berbeda; skrip harus berhasil di semua varian |
+| Statement | Satu perintah atau satu struktur kontrol |
+| LOC | Jumlah baris yang dihitung untuk penilaian (§10) |
+| Trajectory | Daftar langkah `MOVE`/`TURN`/`CRASH` untuk animasi |
+| CRASH | Motor diarahkan ke jalan yang tidak ada atau tertutup |
+| LIMIT | Eksekusi dihentikan karena batas statement terlampaui |
+ 
+## 15. Dokumen Terkait
+ 
+`adr.md` · `technical.md` · `design.md` · `prd.md` · `todo.md` · `readme.md`
+ 

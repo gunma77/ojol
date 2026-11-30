@@ -204,6 +204,118 @@ describe('compiler engine', () => {
     expect(result.finalNode).toBe('D');
   });
 
+  it('executes nested loops and reevaluates conditions after movement', () => {
+    const nestedRepeat = compileProgram(
+      'ulang(2) {\n ulang(2) {\n  belokKanan()\n }\n}',
+      { ...level01, max_statements: 20 },
+    );
+    const conditionalRepeat = compileProgram(
+      'ulang(2) {\n jika(adaJalanDiDepan) {\n  maju(1)\n }\n}',
+      level01,
+    );
+
+    expect(nestedRepeat.ok).toBe(true);
+    if (nestedRepeat.ok) {
+      expect(nestedRepeat.trajectory).toHaveLength(4);
+      expect(nestedRepeat.finalBearing).toBe(90);
+    }
+
+    expect(conditionalRepeat.ok).toBe(true);
+    if (conditionalRepeat.ok) {
+      expect(conditionalRepeat.finalNode).toBe('B');
+      expect(conditionalRepeat.reachedGoal).toBe(true);
+      expect(conditionalRepeat.trajectory.map((step) => step.action)).toEqual(['MOVE']);
+    }
+  });
+
+  it('enforces the execution budget for repeat iterations, including empty blocks', () => {
+    const emptyRepeat = compileProgram('ulang(999999999) {\n}', {
+      ...level01,
+      max_statements: 4,
+    });
+    const nestedRepeat = compileProgram(
+      'ulang(2) {\n ulang(2) {\n  belokKanan()\n }\n}',
+      { ...level01, max_statements: 4 },
+    );
+
+    expect(emptyRepeat).toMatchObject({
+      ok: false,
+      error: { code: 'E07', line: 1 },
+    });
+    expect(nestedRepeat).toMatchObject({
+      ok: false,
+      error: { code: 'E07' },
+    });
+  });
+
+  it('continues after a while loop ends and stops the block after a crash', () => {
+    const afterWhile = compileProgram(
+      'selama(adaJalanDiDepan) {\n maju(1)\n}\nbelokKanan()',
+      level01,
+    );
+    const crashInRepeat = compileProgram(
+      'ulang(2) {\n putarBalik()\n maju(1)\n belokKanan()\n}',
+      level01,
+    );
+
+    expect(afterWhile.ok).toBe(true);
+    if (afterWhile.ok) {
+      expect(afterWhile.reachedGoal).toBe(true);
+      expect(afterWhile.trajectory.map((step) => step.action)).toEqual(['MOVE', 'TURN']);
+      expect(afterWhile.finalBearing).toBe(180);
+    }
+
+    expect(crashInRepeat.ok).toBe(true);
+    if (crashInRepeat.ok) {
+      expect(crashInRepeat.crashed).toBe(true);
+      expect(crashInRepeat.trajectory.map((step) => step.action)).toEqual(['TURN', 'CRASH']);
+      expect(crashInRepeat.finalBearing).toBe(270);
+    }
+  });
+
+  it('rejects invalid level graph data with a level error', () => {
+    const invalidLevels: LevelData[] = [
+      { ...level01, start: { ...level01.start, node: 'missing' } },
+      {
+        ...level01,
+        nodes: {
+          ...level01.nodes,
+          A: [Number.NaN, level01.nodes.A[1]],
+        },
+      },
+      {
+        ...level01,
+        edges: [{ ...level01.edges[0], bearing: 360 }],
+      },
+      {
+        ...level01,
+        edges: [{ ...level01.edges[0], to: 'missing' }],
+      },
+      {
+        ...level01,
+        edges: [
+          {
+            ...level01.edges[0],
+            geometry: [level01.nodes.A, level01.nodes.A],
+          },
+        ],
+      },
+      {
+        ...level01,
+        edges: [...level01.edges, { ...level01.edges[0], bearing: 91 }],
+      },
+      { ...level01, max_statements: 0 },
+      { ...level01, max_statements: 1.5 },
+    ];
+
+    for (const invalidLevel of invalidLevels) {
+      expect(compileProgram('', invalidLevel)).toMatchObject({
+        ok: false,
+        error: { code: 'E10' },
+      });
+    }
+  });
+
   it('prevents infinite loops during execution', () => {
     const script = 'selama(adaJalanDiDepan) {\n belokKanan()\n belokKiri()\n}';
     const result = compileProgram(script, level01);
