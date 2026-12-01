@@ -60,7 +60,7 @@ export function parse(
       throw new EngineError(
         'E02',
         nameToken.line,
-        `Baris ${nameToken.line}: perintah '${name}' belum tersedia di level ini.`,
+        `Baris ${nameToken.line}: perintah '${name}' belum bisa dipakai di tantangan ini.`,
       );
     }
 

@@ -3,6 +3,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { StarRating } from '@/engine/scoring';
 
 const progressKey = 'codepath/progress';
+const onboardingKey = 'codepath/onboarding-complete';
+
+export async function loadOnboardingComplete(): Promise<boolean> {
+  return (await AsyncStorage.getItem(onboardingKey)) === 'true';
+}
+
+export function saveOnboardingComplete(): Promise<void> {
+  return AsyncStorage.setItem(onboardingKey, 'true');
+}
 
 export interface LevelProgress {
   stars: StarRating;

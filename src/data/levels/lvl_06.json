@@ -1,7 +1,7 @@
 {
   "level_id": "lvl_06",
-  "title": "Perulangan Kondisional di Suniaraja",
-  "mission": "Gunakan selama untuk mengikuti Jalan Suniaraja sampai persimpangan Braga.",
+  "title": "Tantangan driver hari keenam: ikuti Jalan Suniaraja",
+  "mission": "Terus ikuti Jalan Suniaraja sampai bertemu Jalan Braga.",
   "start_label": "Jalan Suniaraja (barat)",
   "goal_label": "Jalan Braga",
   "allowed_commands": ["maju", "belokKanan", "belokKiri"],

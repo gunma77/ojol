@@ -1,0 +1,12 @@
+diff --git a/node_modules/expo-modules-core/android/cmake/worklets.cmake b/node_modules/expo-modules-core/android/cmake/worklets.cmake
+index 1031554..36e37d1 100644
+--- a/node_modules/expo-modules-core/android/cmake/worklets.cmake
++++ b/node_modules/expo-modules-core/android/cmake/worklets.cmake
+@@ -41,6 +41,7 @@ target_link_libraries(
+   ${NEW_ARCHITECTURE_DEPENDENCIES}
+   expo-modules-jsi
+   expo-modules-core
++  c++_shared
+ )
+ 
+ find_package(react-native-worklets CONFIG QUIET)

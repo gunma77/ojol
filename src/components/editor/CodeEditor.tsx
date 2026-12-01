@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -8,9 +8,9 @@ import {
   type NativeSyntheticEvent,
   type NativeScrollEvent,
   type ScrollViewInstance,
-} from 'react-native';
+} from "react-native";
 
-import { countLoc } from '@/engine/compiler/compile';
+import { countLoc } from "@/engine/compiler/compile";
 
 interface CodeEditorProps {
   value: string;
@@ -21,20 +21,26 @@ interface CodeEditorProps {
 
 const syntaxPattern =
   /(#[^\n]*|\b(?:maju|mundur|belokKanan|belokKiri|putarBalik)\b|\b\d+\b|[();])/g;
-const commands = new Set(['maju', 'mundur', 'belokKanan', 'belokKiri', 'putarBalik']);
+const commands = new Set([
+  "maju",
+  "mundur",
+  "belokKanan",
+  "belokKiri",
+  "putarBalik",
+]);
 
 function renderLine(line: string) {
   const segments = line.split(syntaxPattern);
   return segments.map((segment, index) => {
-    let color = '#263238';
-    if (segment.startsWith('#')) {
-      color = '#78909c';
+    let color = "#263238";
+    if (segment.startsWith("#")) {
+      color = "#78909c";
     } else if (commands.has(segment)) {
-      color = '#1769aa';
+      color = "#1769aa";
     } else if (/^\d+$/.test(segment)) {
-      color = '#c56b16';
+      color = "#c56b16";
     } else if (/^[();]$/.test(segment)) {
-      color = '#65736c';
+      color = "#65736c";
     }
 
     return (
@@ -54,14 +60,14 @@ export const CodeEditor = memo(function CodeEditor({
   const numberScrollRef = useRef<ScrollViewInstance>(null);
   const highlightScrollRef = useRef<ScrollViewInstance>(null);
   const [limitReached, setLimitReached] = useState(false);
-  const lines = useMemo(() => value.split('\n'), [value]);
+  const lines = useMemo(() => value.split("\n"), [value]);
   const lineNumbers = useMemo(
-    () => lines.map((_, index) => `${index + 1}`).join('\n'),
+    () => lines.map((_, index) => `${index + 1}`).join("\n"),
     [lines],
   );
 
   const handleChange = (nextValue: string) => {
-    if (nextValue.split('\n').length > 50) {
+    if (nextValue.split("\n").length > 50) {
       setLimitReached(true);
       return;
     }
@@ -78,33 +84,38 @@ export const CodeEditor = memo(function CodeEditor({
   return (
     <View style={styles.container}>
       <View style={styles.editorRow}>
-        <ScrollView
-          ref={numberScrollRef}
-          style={styles.lineNumberScroll}
-          scrollEnabled={false}
-          showsVerticalScrollIndicator={false}>
-          <Text style={styles.lineNumbers}>{lineNumbers}</Text>
-        </ScrollView>
+        <View style={styles.lineNumberGutter}>
+          <ScrollView
+            ref={numberScrollRef}
+            style={styles.lineNumberScroll}
+            scrollEnabled={false}
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={styles.lineNumbers}>{lineNumbers}</Text>
+          </ScrollView>
+        </View>
         <View style={styles.inputContainer}>
           <ScrollView
             ref={highlightScrollRef}
             style={StyleSheet.absoluteFill}
             scrollEnabled={false}
             showsVerticalScrollIndicator={false}
-            pointerEvents="none">
+            pointerEvents="none"
+          >
             <Text style={styles.highlightText}>
               {lines.map((line, index) => (
                 <Text
                   key={index}
-                  style={errorLine === index + 1 ? styles.errorLine : undefined}>
+                  style={errorLine === index + 1 ? styles.errorLine : undefined}
+                >
                   {renderLine(line)}
-                  {'\n'}
+                  {"\n"}
                 </Text>
               ))}
             </Text>
           </ScrollView>
           <TextInput
-            accessibilityLabel="Editor skrip"
+            accessibilityLabel="Tempat menulis langkah perjalanan"
             autoCapitalize="none"
             autoCorrect={false}
             editable={editable}
@@ -121,12 +132,16 @@ export const CodeEditor = memo(function CodeEditor({
         </View>
       </View>
       <View style={styles.footer}>
-        <Text style={styles.counter}>LOC {countLoc(value)}</Text>
+        <Text style={styles.counter}>Baris terisi: {countLoc(value)}</Text>
         <Text style={styles.counter}>
           {value.length}/1000 karakter · {lines.length}/50 baris
         </Text>
       </View>
-      {limitReached && <Text style={styles.limitMessage}>Batas editor adalah 50 baris.</Text>}
+      {limitReached && (
+        <Text style={styles.limitMessage}>
+          Kamu bisa menulis sampai 50 baris.
+        </Text>
+      )}
     </View>
   );
 });
@@ -135,75 +150,81 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: '#ffffff',
+    backgroundColor: "#ffffff",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#d9e1dc',
-    overflow: 'hidden',
+    borderColor: "#d9e1dc",
+    overflow: "hidden",
   },
   editorRow: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: "row",
+  },
+  lineNumberGutter: {
+    width: 32,
+    flexBasis: 32,
+    flexGrow: 0,
+    flexShrink: 0,
+    backgroundColor: "#f4f7f5",
+    borderRightWidth: 1,
+    borderRightColor: "#e1e7e3",
   },
   lineNumberScroll: {
-    width: 42,
-    backgroundColor: '#f4f7f5',
-    borderRightWidth: 1,
-    borderRightColor: '#e1e7e3',
+    flex: 1,
   },
   lineNumbers: {
     paddingTop: 12,
-    paddingRight: 9,
+    paddingRight: 7,
     paddingBottom: 12,
-    color: '#87938c',
-    fontFamily: 'monospace',
+    color: "#87938c",
+    fontFamily: "monospace",
     fontSize: 14,
     lineHeight: 23,
-    textAlign: 'right',
+    textAlign: "right",
   },
   inputContainer: {
     flex: 1,
-    position: 'relative',
+    position: "relative",
   },
   highlightText: {
     paddingHorizontal: 12,
     paddingTop: 12,
     paddingBottom: 12,
-    fontFamily: 'monospace',
+    fontFamily: "monospace",
     fontSize: 14,
     lineHeight: 23,
   },
   errorLine: {
-    backgroundColor: '#fee2e2',
+    backgroundColor: "#fee2e2",
   },
   input: {
     ...StyleSheet.absoluteFill,
     paddingHorizontal: 12,
     paddingTop: 12,
     paddingBottom: 12,
-    color: 'transparent',
-    fontFamily: 'monospace',
+    color: "transparent",
+    fontFamily: "monospace",
     fontSize: 14,
     lineHeight: 23,
-    backgroundColor: 'transparent',
+    backgroundColor: "transparent",
   },
   footer: {
     minHeight: 30,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 10,
     borderTopWidth: 1,
-    borderTopColor: '#e1e7e3',
+    borderTopColor: "#e1e7e3",
   },
   counter: {
-    color: '#59665f',
+    color: "#59665f",
     fontSize: 11,
   },
   limitMessage: {
     paddingHorizontal: 10,
     paddingBottom: 6,
-    color: '#b42318',
+    color: "#b42318",
     fontSize: 12,
   },
 });

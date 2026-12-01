@@ -1,7 +1,7 @@
 {
   "level_id": "lvl_02",
-  "title": "Gedung Merdeka ke Jalan Braga",
-  "mission": "Antarkan kendaraan dari Gedung Merdeka ke Jalan Braga di sebelah utara.",
+  "title": "Tantangan driver hari kedua: belok ke Jalan Braga",
+  "mission": "Antar penumpang dari Gedung Merdeka ke Jalan Braga di sebelah utara.",
   "start_label": "Gedung Merdeka",
   "goal_label": "Jalan Braga (utara)",
   "allowed_commands": ["maju", "belokKanan", "belokKiri"],

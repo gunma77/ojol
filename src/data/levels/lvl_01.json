@@ -1,10 +1,16 @@
 {
   "level_id": "lvl_01",
-  "title": "Alun-Alun ke Gedung Merdeka",
-  "mission": "Antarkan kendaraan dari Alun-Alun Bandung ke Gedung Merdeka melalui Jalan Asia Afrika.",
+  "title": "Tantangan driver hari pertama: lurus ke Gedung Merdeka",
+  "mission": "Antar penumpang dari Alun-Alun Bandung ke Gedung Merdeka lewat Jalan Asia Afrika.",
   "start_label": "Alun-Alun Bandung",
   "goal_label": "Gedung Merdeka",
-  "allowed_commands": ["maju", "belokKanan", "belokKiri", "putarBalik", "mundur"],
+  "allowed_commands": [
+    "maju",
+    "belokKanan",
+    "belokKiri",
+    "putarBalik",
+    "mundur"
+  ],
   "optimal_loc": 1,
   "start": {
     "node": "A",

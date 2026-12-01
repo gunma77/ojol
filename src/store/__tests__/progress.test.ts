@@ -2,7 +2,14 @@ import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/asy
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { loadDraft, loadProgress, saveDraft, saveProgress } from '../progress';
+import {
+  loadDraft,
+  loadOnboardingComplete,
+  loadProgress,
+  saveDraft,
+  saveOnboardingComplete,
+  saveProgress,
+} from '../progress';
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);
 
@@ -19,6 +26,14 @@ describe('local progress storage', () => {
 
     await expect(loadProgress()).resolves.toEqual(progress);
     await expect(loadDraft('lvl_01')).resolves.toBe('maju(2)');
+  });
+
+  it('shows onboarding on first launch and remembers when it is complete', async () => {
+    await expect(loadOnboardingComplete()).resolves.toBe(false);
+
+    await saveOnboardingComplete();
+
+    await expect(loadOnboardingComplete()).resolves.toBe(true);
   });
 
   it('reports corrupt progress data instead of silently resetting it', async () => {

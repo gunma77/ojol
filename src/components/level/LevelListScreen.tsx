@@ -5,28 +5,36 @@ import { levels } from '@/data/levels';
 import { isLevelUnlocked } from '@/data/levels/progression';
 import type { ProgressMap } from '@/store/progress';
 
+import { PersistenceErrorNotice } from '../storage/PersistenceErrorNotice';
+
 interface LevelListScreenProps {
   progress: ProgressMap;
   persistenceError: string | null;
   onSelectLevel: (levelId: string) => void;
+  onShowOnboarding: () => void;
 }
 
 export function LevelListScreen({
   progress,
   persistenceError,
   onSelectLevel,
+  onShowOnboarding,
 }: LevelListScreenProps) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>CODEPATH · OJOL EDITION</Text>
-        <Text style={styles.title}>Pilih level</Text>
-        <Text style={styles.subtitle}>Selesaikan level untuk membuka perjalanan berikutnya.</Text>
-        {persistenceError && (
-          <Text accessibilityLiveRegion="polite" style={styles.persistenceError}>
-            {persistenceError}
-          </Text>
-        )}
+        <View style={styles.headerTopRow}>
+          <Text style={styles.eyebrow}>OJOL BANDUNG</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onShowOnboarding}
+            style={styles.storyButton}>
+            <Text style={styles.storyButtonText}>Baca cerita awal</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.title}>Pilih tantangan</Text>
+        <Text style={styles.subtitle}>Selesaikan satu perjalanan untuk membuka tantangan berikutnya.</Text>
+        <PersistenceErrorNotice message={persistenceError} />
       </View>
       <FlatList
         contentContainerStyle={styles.list}
@@ -55,10 +63,10 @@ export function LevelListScreen({
                   {level.mission}
                 </Text>
                 <Text style={styles.levelStatus}>
-                  {unlocked ? `Terbuka · Bintang ${stars}/3` : 'Terkunci'}
+                  {unlocked ? `Bintang: ${stars}/3` : 'Belum terbuka'}
                 </Text>
               </View>
-              <Text style={styles.levelAction}>{unlocked ? 'Mulai' : 'Kunci'}</Text>
+              <Text style={styles.levelAction}>{unlocked ? 'Mulai' : 'Terkunci'}</Text>
             </Pressable>
           );
         }}
@@ -77,11 +85,29 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 20,
   },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   eyebrow: {
     color: '#617269',
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.1,
+  },
+  storyButton: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#e2eee6',
+  },
+  storyButtonText: {
+    color: '#38634d',
+    fontSize: 11,
+    fontWeight: '800',
   },
   title: {
     marginTop: 6,
@@ -94,11 +120,6 @@ const styles = StyleSheet.create({
     color: '#69766e',
     fontSize: 14,
     lineHeight: 20,
-  },
-  persistenceError: {
-    marginTop: 10,
-    color: '#a32020',
-    fontSize: 12,
   },
   list: {
     gap: 12,

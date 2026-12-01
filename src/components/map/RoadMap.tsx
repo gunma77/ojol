@@ -9,6 +9,7 @@ import {
 import type { FeatureCollection, LineString, Point } from 'geojson';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -20,6 +21,8 @@ import Animated, {
 
 import bandungRoadData from '@/data/maps/bandung-roads.json';
 import type { LevelData } from '@/engine/compiler/types';
+
+import { getNearbyRoadLabels } from './road-labels';
 
 interface RoadMapProps {
   level: LevelData;
@@ -104,7 +107,25 @@ function AnimatedMotorMarker({
       lngLat={initialCoordinate}
       anchor="center">
       <Animated.View style={[styles.motor, motorStyle]}>
-        <Text style={styles.motorIcon}>▲</Text>
+        <Svg width={26} height={26} viewBox="0 0 32 32">
+          <Rect x={13} y={1} width={6} height={5} rx={2.5} fill="#263238" />
+          <Rect x={13} y={26} width={6} height={5} rx={2.5} fill="#263238" />
+          <Path
+            d="M11 7h10l3 5v9l-3 5H11l-3-5v-9l3-5Z"
+            fill="#177245"
+            stroke="#ffffff"
+            strokeWidth={1.5}
+          />
+          <Rect x={11} y={12} width={10} height={7} rx={2} fill="#f97316" />
+          <Path
+            d="M10 8 5 5m17 3 5-3"
+            fill="none"
+            stroke="#263238"
+            strokeLinecap="round"
+            strokeWidth={2}
+          />
+          <Circle cx={16} cy={22} r={1.5} fill="#ffffff" />
+        </Svg>
       </Animated.View>
     </AnimatedMarker>
   );
@@ -161,6 +182,7 @@ export function RoadMap({
     }),
     [level],
   );
+  const nearbyRoadLabels = useMemo(() => getNearbyRoadLabels(level), [level]);
   const roadLabels = useMemo(() => {
     const seen = new Set<string>();
     return level.edges.flatMap((edge) => {
@@ -181,8 +203,6 @@ export function RoadMap({
       logo={false}
       attribution={false}
       compass={false}
-      dragPan={false}
-      touchZoom={false}
       touchRotate={false}>
       <Camera initialViewState={camera} />
       <GeoJSONSource id="bandung-streets" data={bandungRoads}>
@@ -220,6 +240,13 @@ export function RoadMap({
           </View>
         </Marker>
       ))}
+      {nearbyRoadLabels.map(({ name, coordinate: labelCoordinate }) => (
+        <Marker key={`nearby-${name}`} lngLat={labelCoordinate} anchor="center">
+          <View style={[styles.roadLabel, styles.nearbyRoadLabel]}>
+            <Text style={styles.nearbyRoadLabelText}>{name}</Text>
+          </View>
+        </Marker>
+      ))}
       <Marker lngLat={level.nodes[level.start.node]} anchor="bottom">
         <View style={styles.placeLabel}>
           <Text style={styles.placeLabelText}>{level.start_label}</Text>
@@ -245,19 +272,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   motor: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f97316',
+    borderRadius: 20,
+    backgroundColor: '#ffffff',
     borderWidth: 2,
-    borderColor: '#ffffff',
-  },
-  motorIcon: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '900',
+    borderColor: '#f97316',
+    elevation: 3,
   },
   roadLabel: {
     maxWidth: 150,
@@ -270,6 +293,17 @@ const styles = StyleSheet.create({
     color: '#53625b',
     fontSize: 9,
     fontWeight: '700',
+  },
+  nearbyRoadLabel: {
+    maxWidth: 130,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    backgroundColor: '#ffffffd9',
+  },
+  nearbyRoadLabelText: {
+    color: '#59665f',
+    fontSize: 8,
+    fontWeight: '600',
   },
   placeLabel: {
     maxWidth: 160,

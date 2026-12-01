@@ -1,7 +1,7 @@
 {
   "level_id": "lvl_03",
-  "title": "Percabangan Asia Afrika",
-  "mission": "Pilih cabang Jalan Braga di simpang Asia Afrika untuk mencapai tujuan di utara.",
+  "title": "Tantangan driver hari ketiga: pengantaran penuh belokan",
+  "mission": "Di simpang Asia Afrika, pilih jalan menuju Jalan Braga di sebelah utara.",
   "start_label": "Alun-Alun Bandung",
   "goal_label": "Jalan Braga (utara)",
   "allowed_commands": ["maju", "belokKanan", "belokKiri"],

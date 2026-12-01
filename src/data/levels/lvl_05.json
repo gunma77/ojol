@@ -1,7 +1,7 @@
 {
   "level_id": "lvl_05",
-  "title": "Perulangan di Jalan Braga",
-  "mission": "Gunakan ulang untuk melewati tiga ruas Jalan Braga ke arah utara.",
+  "title": "Tantangan driver hari kelima: lewati jalan panjang",
+  "mission": "Ikuti Jalan Braga ke utara sampai tiga persimpangan terlewati.",
   "start_label": "Jalan Braga (selatan)",
   "goal_label": "Jalan Braga (utara)",
   "allowed_commands": ["maju", "belokKanan", "belokKiri"],

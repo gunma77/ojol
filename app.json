@@ -36,7 +36,8 @@
       ],
       "@maplibre/maplibre-react-native",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/with-android-cxx-shared-stl"
     ],
     "experiments": {
       "typedRoutes": true,

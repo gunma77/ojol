@@ -3,9 +3,18 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { LevelListScreen } from '@/components/level/LevelListScreen';
 import { GameScreen } from '@/components/game/GameScreen';
+import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
 import { levels } from '@/data/levels';
 import type { StarRating } from '@/engine/scoring';
-import { loadDraft, loadProgress, saveDraft, saveProgress, type ProgressMap } from '@/store/progress';
+import {
+  loadDraft,
+  loadOnboardingComplete,
+  loadProgress,
+  saveDraft,
+  saveOnboardingComplete,
+  saveProgress,
+  type ProgressMap,
+} from '@/store/progress';
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Kesalahan penyimpanan yang tidak diketahui.';
@@ -15,6 +24,8 @@ export default function HomeScreen() {
   const [progress, setProgress] = useState<ProgressMap>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
+  const [showOnboardingAgain, setShowOnboardingAgain] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
@@ -27,14 +38,16 @@ export default function HomeScreen() {
       setLoading(true);
       setLoadError(null);
       try {
-        const [savedProgress, ...savedDrafts] = await Promise.all([
+        const [savedProgress, savedOnboardingComplete, ...savedDrafts] = await Promise.all([
           loadProgress(),
+          loadOnboardingComplete(),
           ...levels.map((level) => loadDraft(level.level_id)),
         ]);
         if (!active) {
           return;
         }
         setProgress(savedProgress);
+        setOnboardingComplete(savedOnboardingComplete);
         setDrafts(
           Object.fromEntries(
             levels.flatMap((level, index) => {
@@ -45,7 +58,7 @@ export default function HomeScreen() {
         );
       } catch (error) {
         if (active) {
-          setLoadError(`Tidak dapat memuat progres atau draf: ${errorMessage(error)}`);
+          setLoadError(`Tidak dapat memuat data permainan: ${errorMessage(error)}`);
         }
       } finally {
         if (active) {
@@ -65,6 +78,16 @@ export default function HomeScreen() {
     void saveDraft(levelId, draft).catch((error: unknown) => {
       setPersistenceError(`Tidak dapat menyimpan draf: ${errorMessage(error)}`);
     });
+  }, []);
+
+  const handleOnboardingComplete = useCallback(async () => {
+    try {
+      await saveOnboardingComplete();
+      setOnboardingComplete(true);
+      setShowOnboardingAgain(false);
+    } catch (error) {
+      setPersistenceError(`Tidak dapat menyimpan pilihan: ${errorMessage(error)}`);
+    }
   }, []);
 
   const handleComplete = useCallback(
@@ -122,6 +145,15 @@ export default function HomeScreen() {
     );
   }
 
+  if (!onboardingComplete || showOnboardingAgain) {
+    return (
+      <OnboardingScreen
+        onComplete={handleOnboardingComplete}
+        persistenceError={persistenceError}
+      />
+    );
+  }
+
   const selectedLevel = levels.find((level) => level.level_id === selectedLevelId);
   if (selectedLevel) {
     return (
@@ -131,6 +163,7 @@ export default function HomeScreen() {
         savedStars={progress[selectedLevel.level_id]?.stars ?? 0}
         persistenceError={persistenceError}
         onBackToLevels={() => setSelectedLevelId(null)}
+        onSelectLevel={setSelectedLevelId}
         onComplete={handleComplete}
         onDraftChange={handleDraftChange}
       />
@@ -142,6 +175,7 @@ export default function HomeScreen() {
       progress={progress}
       persistenceError={persistenceError}
       onSelectLevel={setSelectedLevelId}
+      onShowOnboarding={() => setShowOnboardingAgain(true)}
     />
   );
 }

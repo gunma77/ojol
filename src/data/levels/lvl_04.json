@@ -1,7 +1,7 @@
 {
   "level_id": "lvl_04",
-  "title": "Percabangan Banceuy dan ABC",
-  "mission": "Dari Asia Afrika, pilih Jalan Banceuy, lanjut ke Jalan ABC, lalu ke Braga.",
+  "title": "Tantangan driver hari keempat: belok beberapa kali",
+  "mission": "Dari Asia Afrika, lewat Jalan Banceuy dan Jalan ABC sampai ke Braga.",
   "start_label": "Jalan Asia Afrika",
   "goal_label": "Jalan Braga",
   "allowed_commands": ["maju", "belokKanan", "belokKiri"],
