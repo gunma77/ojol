@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import bandungRoadData from '@/data/maps/bandung-roads.json';
 import type { LevelData } from '@/engine/compiler/types';
 
+import { PopPressable as Pressable } from '../audio/pop-sound';
 import { getNearbyRoadLabels } from './road-labels';
 
 interface RoadMapProps {

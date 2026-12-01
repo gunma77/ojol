@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Animated,
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+
+import { PopPressable as Pressable } from '../audio/pop-sound';
 
 interface DraggableBottomSheetProps {
   children: ReactNode;
