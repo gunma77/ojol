@@ -17,15 +17,15 @@ import type { LevelData } from "@/engine/compiler/types";
 import type { StarRating } from "@/engine/scoring";
 import { scoreResult } from "@/engine/scoring";
 
-import { ExternalLink } from "../external-link";
-import { CodeEditor } from "../editor/CodeEditor";
 import {
   PopPressable as Pressable,
   useGameSoundEffects,
 } from "../audio/pop-sound";
-import { DraggableBottomSheet } from "./DraggableBottomSheet";
+import { CodeEditor } from "../editor/CodeEditor";
+import { ExternalLink } from "../external-link";
 import { RoadMap } from "../map/RoadMap";
 import { PersistenceErrorNotice } from "../storage/PersistenceErrorNotice";
+import { DraggableBottomSheet } from "./DraggableBottomSheet";
 
 const animationDuration = 520;
 const previousLevelOneDefault = "maju(2)\nbelokKanan()\nmaju(1)";
@@ -87,13 +87,13 @@ export function GameScreen({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [stageHeight, setStageHeight] = useState(0);
   const [runSequence, setRunSequence] = useState(0);
-  const [showStartTransition, setShowStartTransition] = useState(true);
+  const [startCountdown, setStartCountdown] = useState(5);
   const [startTransition] = useState(() => new Animated.Value(0));
   const startTransitionScale = startTransition.interpolate({
     inputRange: [0, 1],
     outputRange: [0.94, 1],
   });
-  const { playApplause, playCrash } = useGameSoundEffects();
+  const { playApplause, playCrash, playCountdown } = useGameSoundEffects();
   const currentLevelIndex = levels.findIndex(
     (entry) => entry.level_id === level.level_id,
   );
@@ -112,27 +112,41 @@ export function GameScreen({
   }, [level.level_id, onDraftChange, script]);
 
   useEffect(() => {
-    const animation = Animated.sequence([
-      Animated.timing(startTransition, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.delay(1250),
-      Animated.timing(startTransition, {
-        toValue: 0,
-        duration: 450,
-        useNativeDriver: true,
-      }),
-    ]);
-    animation.start(({ finished }) => {
-      if (finished) {
-        setShowStartTransition(false);
-      }
+    const animation = Animated.timing(startTransition, {
+      toValue: 1,
+      duration: 250,
+      useNativeDriver: true,
     });
+    animation.start();
 
     return () => animation.stop();
   }, [startTransition]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStartCountdown((countdown) => Math.max(0, countdown - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(playCountdown, 250);
+    return () => clearTimeout(timer);
+  }, [playCountdown]);
+
+  useEffect(() => {
+    if (startCountdown === 1) {
+      const animation = Animated.timing(startTransition, {
+        toValue: 0,
+        duration: 1000,
+        useNativeDriver: true,
+      });
+      animation.start();
+      return () => animation.stop();
+    }
+
+  }, [startCountdown, startTransition]);
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
@@ -415,7 +429,7 @@ export function GameScreen({
           )}
         </View>
       </KeyboardAvoidingView>
-      {showStartTransition && (
+      {startCountdown > 0 && (
         <Animated.View
           accessibilityRole="alert"
           style={[styles.startTransitionOverlay, { opacity: startTransition }]}
@@ -426,8 +440,17 @@ export function GameScreen({
               { transform: [{ scale: startTransitionScale }] },
             ]}
           >
-            <Text style={styles.startTransitionEyebrow}>SEBELUM MULAI</Text>
+            <Text style={styles.startTransitionEyebrow}>TANTANGAN DIMULAI</Text>
             <Text style={styles.startTransitionTitle}>{level.title}</Text>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={styles.startTransitionCountdown}
+            >
+              {startCountdown}
+            </Text>
+            <Text style={styles.startTransitionCountdownHint}>
+              detik lagi permainan dimulai
+            </Text>
             <View style={styles.startTransitionDivider} />
             <View style={styles.startTransitionSteps}>
               <View style={styles.startTransitionStep}>
@@ -841,8 +864,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: "#fff1c2",
-    color: "#765300",
+    backgroundColor: "#e5f3e9",
+    color: "#177245",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.2,
@@ -851,6 +874,21 @@ const styles = StyleSheet.create({
     color: "#18212b",
     fontSize: 24,
     fontWeight: "900",
+    textAlign: "center",
+  },
+  startTransitionCountdown: {
+    color: "#177245",
+    fontSize: 68,
+    fontWeight: "900",
+    fontVariant: ["tabular-nums"],
+    lineHeight: 76,
+    textAlign: "center",
+  },
+  startTransitionCountdownHint: {
+    marginTop: -12,
+    color: "#59636e",
+    fontSize: 13,
+    fontWeight: "700",
     textAlign: "center",
   },
   startTransitionDivider: {
@@ -873,8 +911,8 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     overflow: "hidden",
-    backgroundColor: "#f4c542",
-    color: "#20242a",
+    backgroundColor: "#177245",
+    color: "#ffffff",
     fontSize: 14,
     fontWeight: "900",
     lineHeight: 30,
