@@ -24,13 +24,6 @@ function validateLevel(level: LevelData) {
   }
 
   if (
-    level.max_statements !== undefined &&
-    (!Number.isInteger(level.max_statements) || level.max_statements < 1)
-  ) {
-    throw new EngineError('E10', 0, 'Data level tidak valid: max_statements harus bilangan bulat positif.');
-  }
-
-  if (
     level.star_thresholds &&
     (!Number.isInteger(level.star_thresholds.three) ||
       !Number.isInteger(level.star_thresholds.two) ||

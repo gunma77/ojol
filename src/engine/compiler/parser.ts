@@ -26,6 +26,7 @@ export function parse(
 
   const current = () => tokens[index];
   const advance = () => tokens[index++];
+  const peek = () => tokens[index + 1];
 
   const expectPunctuation = (value: string, code: 'E03' | 'E04', message: string) => {
     const token = current();
