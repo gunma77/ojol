@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { PopPressable as Pressable } from '../audio/pop-sound';
 
 interface PersistenceErrorNoticeProps {
   message: string | null;

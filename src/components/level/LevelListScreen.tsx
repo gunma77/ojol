@@ -1,24 +1,25 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { levels } from '@/data/levels';
 import { isLevelUnlocked } from '@/data/levels/progression';
 import type { ProgressMap } from '@/store/progress';
 
+import { PopPressable as Pressable } from '../audio/pop-sound';
 import { PersistenceErrorNotice } from '../storage/PersistenceErrorNotice';
 
 interface LevelListScreenProps {
   progress: ProgressMap;
   persistenceError: string | null;
   onSelectLevel: (levelId: string) => void;
-  onShowOnboarding: () => void;
+  onReplayStory: () => void;
 }
 
 export function LevelListScreen({
   progress,
   persistenceError,
   onSelectLevel,
-  onShowOnboarding,
+  onReplayStory,
 }: LevelListScreenProps) {
   return (
     <SafeAreaView style={styles.container}>
@@ -27,9 +28,9 @@ export function LevelListScreen({
           <Text style={styles.eyebrow}>OJOL BANDUNG</Text>
           <Pressable
             accessibilityRole="button"
-            onPress={onShowOnboarding}
+            onPress={onReplayStory}
             style={styles.storyButton}>
-            <Text style={styles.storyButtonText}>Baca cerita awal</Text>
+            <Text style={styles.storyButtonText}>Putar ulang cerita</Text>
           </Pressable>
         </View>
         <Text style={styles.title}>Pilih tantangan</Text>
