@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
 
-type SoundName = 'pop' | 'crash' | 'applause';
+type SoundName = 'pop' | 'crash' | 'applause' | 'countdown';
 type SoundPlayer = ReturnType<typeof createAudioPlayer>;
 type SoundPlayers = Record<SoundName, SoundPlayer>;
 
@@ -22,6 +22,7 @@ interface SoundEffects {
   playPop: () => void;
   playCrash: () => void;
   playApplause: () => void;
+  playCountdown: () => void;
 }
 
 const SoundEffectsContext = createContext<SoundEffects | null>(null);
@@ -34,10 +35,12 @@ export function PopSoundProvider({ children }: PropsWithChildren) {
       pop: createAudioPlayer(require('../../../assets/audio/effect/pop.mp3')),
       crash: createAudioPlayer(require('../../../assets/audio/effect/crash.mp3')),
       applause: createAudioPlayer(require('../../../assets/audio/effect/applouse.mp3')),
+      countdown: createAudioPlayer(require('../../../assets/audio/effect/countdown.mp3')),
     };
     players.pop.volume = 0.5;
     players.crash.volume = 0.9;
     players.applause.volume = 0.9;
+    players.countdown.volume = 0.9;
     playersRef.current = players;
 
     return () => {
@@ -45,6 +48,7 @@ export function PopSoundProvider({ children }: PropsWithChildren) {
       players.pop.release();
       players.crash.release();
       players.applause.release();
+      players.countdown.release();
     };
   }, []);
 
@@ -64,6 +68,7 @@ export function PopSoundProvider({ children }: PropsWithChildren) {
       playPop: () => playSound('pop'),
       playCrash: () => playSound('crash'),
       playApplause: () => playSound('applause'),
+      playCountdown: () => playSound('countdown'),
     }),
     [playSound],
   );
