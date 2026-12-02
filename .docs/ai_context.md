@@ -6,18 +6,17 @@ Konteks ringkas untuk asisten AI (Copilot dan lainnya) serta kontributor baru. B
  
 ## 1. Ringkasan
  
-CodePath: Ojol Edition adalah game pemrograman berbasis teks yang memvisualisasikan eksekusi pseudocode sebagai perjalanan ojek di peta nyata Bandung, untuk melatih siswa SMA kelas X memahami urutan, percabangan, dan perulangan melalui umpan balik visual langsung. Aplikasi Android, 100% offline. Hasil dinilai 0–3 bintang berdasarkan jumlah baris kode (LOC).
+OJOL Bandung (CodePath: Ojol Edition) adalah game edukasi mobile yang memvisualisasikan pseudocode sebagai perjalanan driver ojol di peta Bandung. Alurnya dimulai dari beranda dan cerita visual novel, lalu masuk ke tantangan; pemain menulis kode, menjalankannya di peta, dan memperoleh bintang berdasarkan LOC. Peta, tantangan, dan media permainan dibundel lokal; jangan menyebut aplikasi sepenuhnya offline karena tautan atribusi dapat membuka layanan eksternal.
  
 ## 2. Sumber Kebenaran dan Prioritas
  
 Urutan prioritas jika ada pertentangan:
  
-1. **`adr.md`** — keputusan final. ADR-10 adalah spesifikasi bahasa dan struktur kontrol v1.
-2. **`engine/compiler/types.ts`** — kontrak data dan daftar kata (`COMMAND_NAMES`, `KEYWORDS`, `CONDITIONS`).
-3. `technical.md` → `design.md` → `prd.md`.
-Catatan status: `technical.md`, `design.md`, dan `prd.md` **belum diselaraskan** dengan ADR-10. Jika isinya bertentangan dengan ADR-10 (misalnya nama `belok_kanan`, pesan "lupa titik koma", atau sintaks `lain {`), ikuti ADR-10.
+1. **Kode aktual** — gunakan `src/engine/compiler/types.ts`, compiler, data tantangan, dan komponen untuk mengetahui perilaku yang benar-benar tersedia.
+2. **`adr.md`** — keputusan desain dan spesifikasi pseudocode yang disepakati.
+3. **`technical.md`**, `design.md`, lalu `prd.md` — dokumentasi pendukung; status implementasi di dalamnya dapat tertinggal dari kode.
  
-Jika kode bertentangan dengan ADR, **ADR yang benar**: laporkan perbedaannya dan perbaiki kode, jangan mengubah ADR.
+Jika kode berbeda dari ADR, verifikasi cakupan permintaan sebelum mengubah implementasi. Jangan menganggap spesifikasi ideal sudah tersedia di aplikasi; laporkan perbedaan yang relevan.
  
 ## 3. Pembuat Keputusan
  
@@ -25,33 +24,22 @@ Keputusan desain dan cakupan diambil oleh pemilik proyek. Jika sebuah tugas meme
  
 ## 4. Status Saat Ini
  
-Sudah ada: fondasi compiler (lexer, parser, interpreter dengan `jika`, `jikaTidak`, `ulang`, `selama`, dan kondisi), fixture level, editor, peta/animasi, penilaian LOC, progres lokal, daftar level, dan development build Android.
- 
-Diketahui **belum sesuai ADR-10** (pekerjaan berikutnya):
- 
-| Area | Celah |
-|---|---|
-| Parser | rentang `ulang` 1–99 belum dicek; dua statement sebaris bisa lolos jika yang kedua diawali kata kunci; tata letak blok belum ketat (`{` di baris lain, isi blok sebaris, `jikaTidak` terpisah dari `}`); blok kosong diterima; `()` setelah kondisi belum diterima; `allowed_controls` belum dicek; E03/E04 dipakai untuk galat yang bukan tanda kurung; nomor baris E08 memakai baris awal statement; petunjuk huruf besar-kecil terlalu luas |
-| Lexer | belum ada petunjuk untuk kata kunci/kondisi yang salah kapital |
-| Interpreter | belum ada `belumDiTujuan`, varian peta, dan trajectory parsial untuk E07; logika pencarian ruas masih ganda |
-| Types | belum ada `allowed_controls`, `variants`, `RunStatus`, kontrak hasil per varian, dan kode E11–E15 |
-| Validator level (E10) | belum terlihat; wajib menurut ADR-01 dan ADR-10 |
-| Editor | pewarnaan belum mencakup kata kunci dan kondisi; `autoCapitalize`/`autoCorrect` belum dimatikan |
-| Progres | status gembok harus dihitung dari bintang (level pertama selalu terbuka; level berikutnya terbuka jika level sebelumnya ≥ 1★), bukan disimpan sebagai `unlocked`; jika `store/progress.ts` masih menyimpan `unlocked`, hapus dan ganti dengan fungsi penghitung |
-| Lingkungan | lint gagal di `use-color-scheme.web.ts` |lint gagal di `use-color-scheme.web.ts` |
-| Verifikasi | alur utama belum diuji di emulator/perangkat |
+Fitur inti yang sudah ada: alur beranda/cerita/tantangan, enam data tantangan, editor, compiler, peta dan animasi motor, penilaian, progres/draf lokal, bottom sheet, countdown, musik, dialog, dan efek suara.
+
+Verifikasi terakhir yang tercatat: `npm run check` selesai dengan 5 test suite dan 19 tes lulus, TypeScript lulus, lint tanpa error tetapi memiliki 3 warning unused-variable di compiler. Build release dan verifikasi alur lengkap di perangkat belum terkonfirmasi. Lihat [`todo.md`](../todo.md) untuk tindak lanjut.
  
 ## 5. Tech Stack
  
 | Bagian | Teknologi |
 |---|---|
-| Framework | React Native (Expo), TypeScript |
+| Framework | Expo SDK 58, React Native 0.88, TypeScript |
 | Peta | `@maplibre/maplibre-react-native` + GeoJSON OSM lokal `src/data/maps/bandung-roads.json` (ADR-06) |
-| Animasi | Reanimated |
+| Animasi | React Native Animated dan Reanimated |
+| Media | `expo-audio`, `expo-video` |
 | State | React state |
 | Persistensi | AsyncStorage |
-| Build | EAS Build (`.apk`), profil `preview` |
-| Platform | Android ≥ 8.0 |
+| Build | EAS Build (`.apk`, profil `apk`) atau Gradle lokal |
+| Target | Android; dukungan iOS/web belum diverifikasi |
  
 MapLibre memerlukan **development build**; Expo Go tidak bisa dipakai.
  
@@ -70,13 +58,17 @@ teks ─► Lexer ─► Token[] ─► Parser ─► AST ─┬─► Interpret
  
 ```
 src/
+├─ app/              # Expo Router dan alur layar
 ├─ components/
+│  ├─ audio/         # Efek suara
 │  ├─ editor/        # CodeEditor.tsx, penanganan keyboard
 │  ├─ game/          # GameScreen.tsx
-│  ├─ level/         # daftar level dan status gembok
-│  └─ map/           # MapLibre dan animasi motor
+│  ├─ home/          # Beranda
+│  ├─ level/         # Daftar tantangan dan thumbnail
+│  ├─ map/           # MapLibre dan animasi motor
+│  └─ story/         # Visual novel
 ├─ data/
-│  ├─ levels/        # JSON level
+│  ├─ levels/        # JSON tantangan
 │  └─ maps/          # bandung-roads.json
 ├─ engine/
 │  ├─ compiler/      # types.ts, lexer.ts, parser.ts, interpreter.ts
