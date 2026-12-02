@@ -11,7 +11,10 @@ import {
 export function countLoc(source: string) {
   return source
     .split(/\r?\n/)
-    .filter((line) => line.replace(/#.*$/, '').trim().length > 0).length;
+    .filter((line) => {
+      const statementLine = line.replace(/#.*$/, '').trim();
+      return statementLine.length > 0 && statementLine !== '}';
+    }).length;
 }
 
 function validateLevel(level: LevelData) {
@@ -21,6 +24,42 @@ function validateLevel(level: LevelData) {
 
   if (!Number.isInteger(level.optimal_loc) || level.optimal_loc < 1) {
     throw new EngineError('E10', 0, 'Data level tidak valid: optimal_loc harus bilangan bulat positif.');
+  }
+
+  if (level.variants !== undefined) {
+    if (
+      !Array.isArray(level.variants) ||
+      level.variants.length === 0 ||
+      level.variants.length > 3
+    ) {
+      throw new EngineError('E10', 0, 'Data level tidak valid: variants harus berisi 1–3 varian.');
+    }
+
+    const variantIds = new Set<string>();
+    const edgeIds = new Set(level.edges.map((edge) => `${edge.from}->${edge.to}`));
+    for (const variant of level.variants) {
+      if (!variant || typeof variant.id !== 'string' || variantIds.has(variant.id)) {
+        throw new EngineError('E10', 0, 'Data level tidak valid: id varian harus unik.');
+      }
+      variantIds.add(variant.id);
+
+      if (variant.reason !== undefined && typeof variant.reason !== 'string') {
+        throw new EngineError('E10', 0, `Data level tidak valid: reason varian ${variant.id} harus berupa teks.`);
+      }
+      if (!Array.isArray(variant.closed)) {
+        throw new EngineError('E10', 0, `Data level tidak valid: closed varian ${variant.id} harus berupa daftar ruas.`);
+      }
+
+      for (const closedEdge of variant.closed) {
+        if (
+          !Array.isArray(closedEdge) ||
+          closedEdge.length !== 2 ||
+          !edgeIds.has(`${closedEdge[0]}->${closedEdge[1]}`)
+        ) {
+          throw new EngineError('E10', 0, `Data level tidak valid: ruas tertutup varian ${variant.id} tidak ditemukan.`);
+        }
+      }
+    }
   }
 
   if (
@@ -102,7 +141,15 @@ export function compileProgram(source: string, level: LevelData): CompileResult 
 
     validateLevel(level);
     const program = parse(tokenize(source), level.allowed_commands);
-    return { ok: true, loc, ...interpret(program, level) };
+    const variants = level.variants ?? [{ id: 'utama', closed: [] }];
+    const runs = variants.map((variant) => interpret(program, level, variant));
+
+    return {
+      ok: true,
+      loc,
+      success: runs.every((run) => run.reachedGoal),
+      runs,
+    };
   } catch (error) {
     if (error instanceof EngineError) {
       const compileError: CompileError = {

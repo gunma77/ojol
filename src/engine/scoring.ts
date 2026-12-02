@@ -3,7 +3,7 @@ import type { CompileResult, LevelData } from './compiler/types';
 export type StarRating = 0 | 1 | 2 | 3;
 
 export function scoreResult(result: CompileResult, level: LevelData): StarRating {
-  if (!result.ok || result.crashed || !result.reachedGoal) {
+  if (!result.ok || !result.success) {
     return 0;
   }
 
