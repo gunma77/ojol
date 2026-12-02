@@ -1,102 +1,130 @@
-# CodePath: Ojol Edition
+# OJOL Bandung — CodePath: Ojol Edition
 
-Aplikasi mobile Android untuk belajar logika pemrograman: tulis skrip pseudocode, lalu lihat motor ojol bergerak mengikuti kodemu di atas peta nyata. Berjalan 100% offline.
+Game edukasi mobile untuk belajar logika pemrograman lewat perjalanan driver ojol di Bandung. Pemain menyusun pseudocode, menjalankannya, lalu melihat motor mengikuti rute pada peta jalan yang dibundel bersama aplikasi.
 
-> **Status:** dalam perancangan. Bagian "Memulai" mengasumsikan proyek sudah diinisialisasi (lihat `todo.md`, WBS 1.1); sesuaikan dengan isi repositori.
+> **Status:** fitur inti sudah diimplementasikan. APK rilis dan uji akhir di perangkat masih perlu diverifikasi.
 
 ---
 
 ## Cara Kerja
 
-1. Kamu mengetik skrip di editor teks.
-2. Tekan **Kompilasi & Jalankan**.
-3. Kompilator mini memeriksa penulisanmu. Kalau ada yang salah, baris yang bermasalah disorot beserta pesan yang ramah.
-4. Kalau benar, motor bergerak di peta sesuai skripmu.
-5. Kalau sampai tujuan, kamu mendapat **0–3 bintang** berdasarkan seberapa ringkas kodemu.
+1. Pemain membuka beranda, lalu memilih **Mulai perjalanan**.
+2. Cerita Kang Asep disampaikan dalam visual novel dengan video dan dialog bersuara.
+3. Setelah cerita, pemain langsung masuk ke tantangan pertama. Tantangan lain dipilih dari daftar tantangan.
+4. Pemain menyusun pseudocode di editor pada bottom sheet, lalu menekan **Jalankan motor**.
+5. Motor mengikuti rute di peta. Jika tiba di tujuan, pemain mendapat **1–3 bintang** berdasarkan jumlah baris kode; gagal atau menabrak mendapat 0.
 
 ## Contoh Skrip
 
 ```
-maju(3);
-belok_kanan();
+maju(2)
+belokKanan()
+maju(1)
 ```
 
-Perintah yang tersedia berbeda di tiap level (`allowed_commands`). Aturan sintaks lengkap ada di `technical.md`.
+Nama perintah peka huruf besar-kecil dan perintah yang tersedia berbeda untuk tiap tantangan (`allowed_commands`). Struktur kontrol yang diizinkan juga bergantung pada data tantangan. Detail sintaks ada di [`.docs/technical.md`](.docs/technical.md) dan [`.docs/adr.md`](.docs/adr.md).
 
 ## Fitur
 
-- Editor teks dengan nomor baris, penyorotan sintaks, dan penghitung baris kode (LOC)
-- Kompilator mini: Lexer → Parser → Interpreter
-- Pesan Syntax Error yang ramah dengan penyorotan baris
-- Deteksi motor keluar jalur (CRASH) dan perlindungan dari infinite loop
-- Animasi motor di atas peta jalan nyata
-- Penilaian bintang berdasarkan efisiensi LOC
-- Daftar level dengan status gembok, progres dan draf skrip tersimpan lokal
-- Layout menyesuaikan keyboard agar peta tetap terlihat
+- Beranda dengan peta, tombol mulai, dan keluar; visual novel dengan video loop dan empat dialog bersuara
+- Musik latar berbeda untuk beranda, cerita, daftar tantangan, dan permainan
+- Editor pseudocode dengan nomor baris, penyorotan sintaks, LOC, dan penanda baris error
+- Compiler mini (Lexer → Parser → Interpreter), termasuk perintah gerak, kondisi, percabangan, dan perulangan
+- Peta Bandung berbasis GeoJSON lokal, animasi motor, deteksi tabrakan, dan batas eksekusi
+- Bintang 1–3, progres dan draf lokal; tantangan terkunci terbuka seiring progres
+- Bottom sheet yang dapat ditarik, penyesuaian saat keyboard muncul, dan transisi hitung mundur 5 detik saat tantangan dibuka
+- Efek audio pop, tabrakan, tiga bintang, dan hitung mundur
+- Thumbnail 16:9 pada kartu tantangan; foto tersedia untuk tantangan 1–4, tantangan 5–6 masih memakai placeholder
 
 ## Tech Stack
 
 | Bagian | Teknologi |
 |---|---|
-| Framework | React Native (Expo), TypeScript |
-| Peta | MapLibre React Native + extract GeoJSON OpenStreetMap offline |
-| Animasi | Reanimated |
-| State | Zustand |
-| Penyimpanan | AsyncStorage |
-| Build | EAS Build |
-| Platform | Android 8.0 ke atas |
+| Framework | React Native 0.88, Expo SDK 58, TypeScript |
+| Navigasi | Expo Router |
+| Peta | MapLibre React Native + GeoJSON OpenStreetMap lokal |
+| Animasi | React Native Animated, Reanimated |
+| Audio/video | `expo-audio`, `expo-video` |
+| State dan penyimpanan | React state, AsyncStorage |
+| Build | EAS Build atau Gradle lokal |
+| Target utama | Android; dukungan iOS/web belum diverifikasi |
 
 ## Arsitektur Singkat
 
 ```
-Presentation (UI, peta, editor)
-        │
-Compiler Engine (TypeScript murni: Lexer → Parser → Interpreter)
-        │
-State & Persistence (Zustand, AsyncStorage)
+Home → Visual Novel → Tantangan
+                           │
+UI (editor, bottom sheet, peta, audio)
+                           │
+Compiler Engine (Lexer → Parser → Interpreter → Scoring)
+                           │
+React state + AsyncStorage
 ```
 
-Mesin kompilator tidak bergantung pada UI sehingga mudah diuji tersendiri. Detail ada di `technical.md`.
+Mesin kompilator tidak bergantung pada UI sehingga mudah diuji tersendiri. Detail ada di [dokumentasi teknis](.docs/technical.md).
 
 ## Struktur Proyek
 
 ```
 src/
-├─ components/editor/     # CodeEditor, penanganan keyboard
-├─ engine/compiler/       # lexer.ts, parser.ts, interpreter.ts
-└─ ...                    # peta, store, data level (lihat technical.md)
-docs/                     # dokumen perancangan
+├─ app/                    # Expo Router entry point dan alur layar
+├─ components/
+│  ├─ audio/               # Efek suara bersama
+│  ├─ editor/              # CodeEditor
+│  ├─ game/                # GameScreen dan bottom sheet
+│  ├─ home/                # Beranda
+│  ├─ level/               # Daftar tantangan dan thumbnail
+│  ├─ map/                 # MapLibre dan peta web
+│  └─ story/               # Visual novel
+├─ data/levels/            # Enam definisi tantangan JSON
+├─ data/maps/              # GeoJSON jalan Bandung
+├─ engine/compiler/        # Lexer, parser, interpreter, tipe
+└─ store/progress.ts       # Progres dan draf AsyncStorage
+assets/audio/              # Musik latar, dialog, dan efek
+assets/videos/             # Video cerita
+docs/                      # Diagnosis Android dan ringkasan graf jalan
+.docs/                     # PRD, desain, teknis, ADR, konteks AI
 ```
 
 ## Memulai
 
-**Prasyarat:** Node.js (LTS), perangkat Android atau emulator (Android 8.0 ke atas), dan akun Expo untuk EAS Build.
+**Prasyarat:** Node.js, npm, JDK 17 dan Android SDK untuk build lokal. Akun Expo diperlukan untuk EAS Build. MapLibre dan modul native lain memerlukan development build; Expo Go tidak cukup.
 
 ```bash
-npm install
-npx expo start          # jalankan dev server
-npx expo run:android    # development build (jika memakai pustaka peta native)
-npm test                # tes unit engine
+npm ci
+npm start
+npx expo run:android    # build dan jalankan aplikasi Android lokal
+npm run check           # lint, typecheck, dan tes
 ```
 
-Membuat APK:
+Membuat APK dengan EAS:
 
-```bash
-eas build -p android --profile preview
+```powershell
+npx eas-cli@latest build --platform android --profile apk
 ```
 
-Profil build dikonfigurasi di `eas.json`.
+Profil `apk` sudah didefinisikan di [`eas.json`](eas.json). Build lokal release dapat dijalankan dari PowerShell:
+
+```powershell
+Push-Location .\android
+.\gradlew.bat :app:assembleRelease
+Pop-Location
+```
+
+APK lokal keluaran Gradle berada di `android/app/build/outputs/apk/release/app-release.apk`. Konfigurasi Gradle saat ini menggunakan debug keystore untuk varian release; APK tersebut untuk pengujian/pengumpulan internal, bukan publikasi Play Store. Belum ada hasil build APK release final yang diverifikasi.
 
 ## Dokumentasi
 
 | Dokumen | Isi |
 |---|---|
-| `prd.md` | Kebutuhan produk, cakupan, user story, pertanyaan terbuka |
-| `design.md` | Desain layar, editor, alur interaksi |
-| `technical.md` | Arsitektur, bahasa pseudocode, kontrak data, pengujian |
-| `todo.md` | Daftar kerja per minggu |
-| `ai_context.md` | Konteks ringkas untuk asisten AI dan kontributor |
-| Project Documentation v2.0 | SRS, SDD, SPMP sumber |
+| [`todo.md`](todo.md) | Status implementasi, verifikasi, dan pekerjaan tersisa |
+| [`docs/android-diagnosis.md`](docs/android-diagnosis.md) | Snapshot diagnosis build/debug Android tanggal 1 Desember 2026 |
+| [`docs/graph-summary.md`](docs/graph-summary.md) | Ringkasan graf jalan Bandung |
+| [`.docs/prd.md`](.docs/prd.md) | Kebutuhan dan cakupan produk |
+| [`.docs/design.md`](.docs/design.md) | Desain UI/UX yang diselaraskan dengan aplikasi |
+| [`.docs/technical.md`](.docs/technical.md) | Arsitektur dan bahasa pseudocode |
+| [`.docs/adr.md`](.docs/adr.md) | Keputusan arsitektur |
+| [`.docs/ai_context.md`](.docs/ai_context.md) | Status dan konteks untuk kontributor/asisten AI |
 
 ## Tim
 
@@ -109,9 +137,9 @@ Profil build dikonfigurasi di `eas.json`.
 
 Penyusun dokumen: Ananta Syawal Utama / Tim CodePath.
 
-## Peta Jalan
+## Status dan pekerjaan tersisa
 
-Rencana lima minggu: inisialisasi, Lexer dan peta, Parser dan editor, keyboard dan penilaian, lalu pengujian dan rilis APK. Rinciannya ada di `todo.md`.
+Perintah `npm run check` menjalankan lint, TypeScript, dan tes. Pemeriksaan terakhir: lint tanpa error (3 warning lama di compiler), typecheck lulus, dan 5 test suite / 19 tes lulus. Uji perangkat akhir dan pembuatan APK release masih perlu diselesaikan; lihat [`todo.md`](todo.md).
 
 ## Lisensi
 

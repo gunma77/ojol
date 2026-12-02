@@ -1,5 +1,7 @@
 # Diagnosis Android dan lint
 
+> **Catatan historis:** ini adalah snapshot pemeriksaan pada 1 Desember 2026, bukan status build terkini. Build yang tercatat adalah build debug; APK release dan tampilan aplikasi di perangkat belum diverifikasi. Untuk fitur dan instruksi terbaru, lihat [README](../README.md) dan [todo](../todo.md).
+
 Tanggal pemeriksaan: 2026-12-01  
 Branch/commit: `feat/leveling` / `090eeed feat: progress optimize UI`
 

@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { createAudioPlayer } from 'expo-audio';
+import type { AudioSource } from 'expo-audio';
 
+import { HomeScreen as GameHomeScreen } from '@/components/home/HomeScreen';
+import { PopPressable as Pressable } from '@/components/audio/pop-sound';
 import { LevelListScreen } from '@/components/level/LevelListScreen';
 import { GameScreen } from '@/components/game/GameScreen';
-import { OnboardingScreen } from '@/components/onboarding/OnboardingScreen';
+import { VisualNovelScreen } from '@/components/story/VisualNovelScreen';
 import { levels } from '@/data/levels';
 import type { StarRating } from '@/engine/scoring';
 import {
   loadDraft,
-  loadOnboardingComplete,
   loadProgress,
   saveDraft,
-  saveOnboardingComplete,
   saveProgress,
   type ProgressMap,
 } from '@/store/progress';
+
+type AppScreen = 'home' | 'story' | 'levels' | 'game';
+type StoryReturnScreen = 'home' | 'levels';
+
+const pageMusicSources: Record<AppScreen, AudioSource | null> = {
+  home: require('../../assets/audio/background/home.mp3'),
+  story: require('../../assets/audio/background/story.mp3'),
+  levels: require('../../assets/audio/background/challenges.mp3'),
+  game: require('../../assets/audio/background/gameplay.mp3'),
+};
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Kesalahan penyimpanan yang tidak diketahui.';
@@ -24,12 +36,38 @@ export default function HomeScreen() {
   const [progress, setProgress] = useState<ProgressMap>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
-  const [onboardingComplete, setOnboardingComplete] = useState(false);
-  const [showOnboardingAgain, setShowOnboardingAgain] = useState(false);
+  const [appScreen, setAppScreen] = useState<AppScreen>('home');
+  const [storyReturnScreen, setStoryReturnScreen] = useState<StoryReturnScreen>('home');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => {
+    if (loading || loadError) {
+      return;
+    }
+
+    const source = pageMusicSources[appScreen];
+    if (source === null) {
+      return;
+    }
+
+    const musicPlayer = createAudioPlayer(source);
+    musicPlayer.loop = true;
+    musicPlayer.volume = 0.7;
+    const statusSubscription = musicPlayer.addListener('playbackStatusUpdate', (status) => {
+      if (status.error) {
+        console.error(`Musik untuk halaman "${appScreen}" gagal diputar: ${status.error}`);
+      }
+    });
+    musicPlayer.play();
+
+    return () => {
+      musicPlayer.pause();
+      statusSubscription.remove();
+      musicPlayer.release();
+    };
+  }, [appScreen, loadError, loading]);
 
   useEffect(() => {
     let active = true;
@@ -38,16 +76,14 @@ export default function HomeScreen() {
       setLoading(true);
       setLoadError(null);
       try {
-        const [savedProgress, savedOnboardingComplete, ...savedDrafts] = await Promise.all([
+        const [savedProgress, ...savedDrafts] = await Promise.all([
           loadProgress(),
-          loadOnboardingComplete(),
           ...levels.map((level) => loadDraft(level.level_id)),
         ]);
         if (!active) {
           return;
         }
         setProgress(savedProgress);
-        setOnboardingComplete(savedOnboardingComplete);
         setDrafts(
           Object.fromEntries(
             levels.flatMap((level, index) => {
@@ -78,16 +114,6 @@ export default function HomeScreen() {
     void saveDraft(levelId, draft).catch((error: unknown) => {
       setPersistenceError(`Tidak dapat menyimpan draf: ${errorMessage(error)}`);
     });
-  }, []);
-
-  const handleOnboardingComplete = useCallback(async () => {
-    try {
-      await saveOnboardingComplete();
-      setOnboardingComplete(true);
-      setShowOnboardingAgain(false);
-    } catch (error) {
-      setPersistenceError(`Tidak dapat menyimpan pilihan: ${errorMessage(error)}`);
-    }
   }, []);
 
   const handleComplete = useCallback(
@@ -121,6 +147,21 @@ export default function HomeScreen() {
     [progress],
   );
 
+  const startStory = useCallback((returnTo: StoryReturnScreen) => {
+    setStoryReturnScreen(returnTo);
+    setAppScreen('story');
+  }, []);
+
+  const handleStoryComplete = useCallback(() => {
+    if (storyReturnScreen === 'home') {
+      setSelectedLevelId(levels[0].level_id);
+      setAppScreen('game');
+      return;
+    }
+
+    setAppScreen('levels');
+  }, [storyReturnScreen]);
+
   if (loading) {
     return (
       <View style={styles.messageScreen}>
@@ -145,24 +186,38 @@ export default function HomeScreen() {
     );
   }
 
-  if (!onboardingComplete || showOnboardingAgain) {
+  if (appScreen === 'home') {
     return (
-      <OnboardingScreen
-        onComplete={handleOnboardingComplete}
+      <GameHomeScreen
+        onPlay={() => startStory('home')}
+        persistenceError={persistenceError}
+      />
+    );
+  }
+
+  if (appScreen === 'story') {
+    return (
+      <VisualNovelScreen
+        onBack={() => setAppScreen(storyReturnScreen)}
+        onComplete={handleStoryComplete}
         persistenceError={persistenceError}
       />
     );
   }
 
   const selectedLevel = levels.find((level) => level.level_id === selectedLevelId);
-  if (selectedLevel) {
+  if (appScreen === 'game' && selectedLevel) {
     return (
       <GameScreen
+        key={selectedLevel.level_id}
         level={selectedLevel}
         initialScript={drafts[selectedLevel.level_id]}
         savedStars={progress[selectedLevel.level_id]?.stars ?? 0}
         persistenceError={persistenceError}
-        onBackToLevels={() => setSelectedLevelId(null)}
+        onBackToLevels={() => {
+          setSelectedLevelId(null);
+          setAppScreen('levels');
+        }}
         onSelectLevel={setSelectedLevelId}
         onComplete={handleComplete}
         onDraftChange={handleDraftChange}
@@ -174,8 +229,11 @@ export default function HomeScreen() {
     <LevelListScreen
       progress={progress}
       persistenceError={persistenceError}
-      onSelectLevel={setSelectedLevelId}
-      onShowOnboarding={() => setShowOnboardingAgain(true)}
+      onSelectLevel={(levelId) => {
+        setSelectedLevelId(levelId);
+        setAppScreen('game');
+      }}
+      onReplayStory={() => startStory('levels')}
     />
   );
 }

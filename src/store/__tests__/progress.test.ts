@@ -4,10 +4,8 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import {
   loadDraft,
-  loadOnboardingComplete,
   loadProgress,
   saveDraft,
-  saveOnboardingComplete,
   saveProgress,
 } from '../progress';
 
@@ -26,14 +24,6 @@ describe('local progress storage', () => {
 
     await expect(loadProgress()).resolves.toEqual(progress);
     await expect(loadDraft('lvl_01')).resolves.toBe('maju(2)');
-  });
-
-  it('shows onboarding on first launch and remembers when it is complete', async () => {
-    await expect(loadOnboardingComplete()).resolves.toBe(false);
-
-    await saveOnboardingComplete();
-
-    await expect(loadOnboardingComplete()).resolves.toBe(true);
   });
 
   it('reports corrupt progress data instead of silently resetting it', async () => {

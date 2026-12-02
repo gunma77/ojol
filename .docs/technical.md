@@ -1,6 +1,6 @@
 # Technical — CodePath: Ojol Edition
  
-Dokumentasi teknis, diturunkan dari SDD (Bagian 2–5), SRS (Bagian 2–6), SPMP, dan `adr.md` (ADR-01–ADR-10).
+Dokumentasi teknis aplikasi OJOL Bandung. Spesifikasi pseudocode dan keputusan compiler dirujuk dari `adr.md` (ADR-01–ADR-10); bagian status implementasi menggambarkan kode yang ada saat ini.
  
 > Jika dokumen ini bertentangan dengan `adr.md`, yang berlaku adalah `adr.md`. **[Usulan]** = belum diputuskan pemilik proyek; jangan diimplementasikan tanpa konfirmasi.
  
@@ -8,11 +8,11 @@ Dokumentasi teknis, diturunkan dari SDD (Bagian 2–5), SRS (Bagian 2–6), SPMP
  
 ## 1. Gambaran Sistem
  
-Arsitektur **Decoupled Client-Side**, tanpa backend, 100% offline.
+Arsitektur **client-side** tanpa backend aplikasi. Peta, data tantangan, dan media yang digunakan permainan dibundel bersama aplikasi; alur permainan tidak memerlukan layanan backend. Tautan atribusi OpenStreetMap dapat membuka layanan eksternal.
  
 ```
 ┌───────────────────── Presentation Layer ─────────────────────┐
-│ Peta (MapLibre) · CodeEditor (TextInput + overlay) · Modal    │
+│ Beranda · Visual novel · Peta · Editor · Bottom sheet · Modal│
 └───────────────┬──────────────────────────────▲───────────────┘
                 │ skrip (string) + LevelData   │ CompileResult
 ┌───────────────▼──────────────────────────────┴───────────────┐
@@ -30,36 +30,44 @@ Arsitektur **Decoupled Client-Side**, tanpa backend, 100% offline.
  
 | Bagian | Pilihan | Catatan |
 |---|---|---|
-| Framework | React Native (Expo), TypeScript | |
+| Framework | Expo SDK 58, React Native 0.88, TypeScript | |
 | Peta | `@maplibre/maplibre-react-native` | GeoJSON OSM lokal, tanpa ubin jaringan (ADR-06) |
-| Animasi | Reanimated | Interpolasi sepanjang geometri ruas |
+| Animasi | React Native Animated, Reanimated | Transisi UI dan gerak motor |
 | State | React state | Skrip aktif, pilihan level, status UI |
 | Penyimpanan | AsyncStorage | Draf skrip dan progres |
-| Build | EAS Build (`.apk`), profil `preview` | |
-| Platform | Android ≥ 8.0 | MapLibre memerlukan development build; Expo Go tidak bisa dipakai |
+| Audio/video | `expo-audio`, `expo-video` | Musik, dialog, efek suara, dan video cerita |
+| Build | EAS Build (`.apk`, profil `apk`) atau Gradle lokal | |
+| Platform | Fokus utama Android | MapLibre memerlukan development build; Expo Go tidak bisa dipakai. iOS/web belum diverifikasi |
  
 ## 3. Struktur Direktori
  
 ```
 src/
+├─ app/              # Entry point Expo Router dan alur halaman
 ├─ components/
-│  ├─ editor/          # CodeEditor.tsx + manajemen virtual keyboard
-│  ├─ game/            # GameScreen.tsx
-│  ├─ level/           # daftar level dan status progres
-│  └─ map/             # peta dan animasi motor
+│  ├─ audio/          # Efek suara bersama
+│  ├─ editor/         # CodeEditor.tsx + manajemen keyboard
+│  ├─ game/           # GameScreen.tsx dan bottom sheet
+│  ├─ home/           # Beranda
+│  ├─ level/          # Daftar tantangan dan thumbnail
+│  ├─ map/            # Peta dan animasi motor
+│  └─ story/          # Visual novel
 ├─ data/
-│  ├─ levels/          # JSON level (lvl_01–lvl_03)
-│  └─ maps/            # bandung-roads.json (ADR-06)
+│  ├─ levels/         # Enam definisi tantangan JSON
+│  └─ maps/           # bandung-roads.json (ADR-06)
 ├─ engine/
-│  ├─ compiler/        # types.ts, lexer.ts, parser.ts, interpreter.ts
-│  └─ scoring.ts       # LOC → bintang
-└─ store/progress.ts   # progres dan draf melalui AsyncStorage
+│  ├─ compiler/       # types.ts, lexer.ts, parser.ts, interpreter.ts
+│  └─ scoring.ts      # LOC → bintang
+└─ store/progress.ts  # Progres dan draf melalui AsyncStorage
 ```
  
 Aturan ketergantungan:
 - `engine/*` tidak boleh mengimpor React, React Native, pustaka peta, atau storage.
 - UI boleh mengimpor dari engine, termasuk `COMMAND_NAMES`, `KEYWORDS`, dan `CONDITIONS` untuk pewarnaan sintaks.
 - Daftar perintah, kata kunci, dan kondisi hanya didefinisikan di `engine/compiler/types.ts`.
+
+Alur produk: beranda → cerita visual novel → tantangan pertama. Tantangan berikutnya dipilih dari daftar tantangan. Musik latar dan efek suara dipilih sesuai konteks layar; media disimpan di `assets/audio/` dan `assets/videos/`.
+
 ## 4. Pipeline Kompilator
  
 Urutan satu kali "Kompilasi & Jalankan":
@@ -462,10 +470,12 @@ Kasus black-box awal: teks kosong, hanya spasi, karakter acak, kurung tak seimba
  
 ## 14. Build dan Distribusi
  
-- Distribusi `.apk` melalui EAS Build (SPMP WBS 5.3); profil `preview` menghasilkan APK.
+- Profil EAS `apk` menghasilkan APK untuk distribusi internal: `npx eas-cli@latest build --platform android --profile apk`.
+- Build lokal: dari direktori `android/`, jalankan `.\gradlew.bat :app:assembleRelease`; hasil berada di `android/app/build/outputs/apk/release/app-release.apk`.
+- Konfigurasi signing release saat ini menggunakan debug keystore. Jangan gunakan APK tersebut untuk publikasi Play Store; siapkan signing rilis tersendiri sebelum publikasi.
 - Minimum Android 8.0.
 - Pengembangan memakai development build (`npx expo run:android`). Jika emulator meminta bundel dari alamat lama, jalankan `adb reverse tcp:8081 tcp:8081` dan `npx expo start --dev-client --localhost`.
-- Sebelum rilis, uji build yang membundel JS sendiri (`npx expo run:android --variant release` atau profil `preview`) pada perangkat fisik.
+- Build APK release dan uji runtime pada perangkat belum terkonfirmasi. Laporan di `docs/android-diagnosis.md` hanya mencatat snapshot build debug tanggal 1 Desember 2026.
 ## 15. Keputusan Arsitektur Utama
  
 | Keputusan | Alasan | ADR |
