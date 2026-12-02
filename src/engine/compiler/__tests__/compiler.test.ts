@@ -3,8 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import { level01, levels } from '../../../data/levels';
 import bandungRoadData from '../../../data/maps/bandung-roads.json';
 import { compileProgram, countLoc } from '../compile';
+import { findEdge } from '../interpreter';
 import { tokenize } from '../lexer';
 import type { LevelData } from '../types';
+
+const makeVariant = (id: string) => ({
+  id,
+  closed: [] as [string, string][],
+});
 
 describe('compiler engine', () => {
   const isNearOfflineRoad = (longitude: number, latitude: number) => {
@@ -73,22 +79,98 @@ describe('compiler engine', () => {
     if (!result.ok) {
       return;
     }
-    expect(result.reachedGoal).toBe(true);
-    expect(result.trajectory.map((step) => step.action)).toEqual(['MOVE']);
-    expect(result.finalNode).toBe('B');
+    expect(result.success).toBe(true);
+    expect(result.runs[0].reachedGoal).toBe(true);
+    expect(result.runs[0].trajectory.map((step) => step.action)).toEqual(['MOVE']);
+    expect(result.runs[0].finalNode).toBe('B');
     expect(result.loc).toBe(1);
-    expect(result.trajectory[0].geometry).toHaveLength(11);
+    expect(result.runs[0].trajectory[0].geometry).toHaveLength(11);
+  });
+
+  it('findEdge ignores a directed edge closed in the active variant', () => {
+    expect(
+      findEdge(level01.edges, 'A', 90, new Set(['A->B'])),
+    ).toBeUndefined();
+  });
+
+  it('uses the same closed-edge search for conditions and movement', () => {
+    const levelWithClosedRoad: LevelData = {
+      ...level01,
+      variants: [{ id: 'closed', closed: [['A', 'B']] }],
+    };
+    const conditionalMove = compileProgram(
+      'jika (adaJalanDiDepan) {\n  maju(1)\n}',
+      levelWithClosedRoad,
+    );
+    const directMove = compileProgram('maju(1)', levelWithClosedRoad);
+
+    expect(conditionalMove.ok).toBe(true);
+    if (conditionalMove.ok) {
+      expect(conditionalMove.runs[0].status).toBe('FINISHED');
+      expect(conditionalMove.runs[0].trajectory).toHaveLength(0);
+    }
+
+    expect(directMove.ok).toBe(true);
+    if (directMove.ok) {
+      expect(directMove.runs[0].status).toBe('CRASH');
+      expect(directMove.runs[0].trajectory.at(-1)).toMatchObject({
+        action: 'CRASH',
+        nodeId: 'A',
+      });
+    }
   });
 
   it('runs the Bandung OSM routes and preserves road geometry in each movement', () => {
     const scripts: Record<string, string> = {
       lvl_01: 'maju(1)',
       lvl_02: 'maju(1)\nbelokKiri()\nmaju(1)',
-      lvl_03: 'maju(1)\njika(adaJalanDiKiri) {\n belokKiri()\n maju(1)\n}',
-      lvl_04:
-        'maju(1)\njika(adaJalanDiKiri) {\n belokKiri()\n maju(1)\n jika(adaJalanDiKanan) {\n  belokKanan()\n  maju(1)\n  belokKiri()\n  maju(1)\n }\n}',
-      lvl_05: 'ulang(3) {\n maju(1)\n}',
-      lvl_06: 'selama(adaJalanDiDepan) {\n maju(1)\n}',
+      lvl_03: `maju(1)
+jika (adaJalanDiDepan) {
+  maju(1)
+  belokKiri()
+  maju(1)
+} jikaTidak {
+  belokKiri()
+  maju(1)
+  belokKanan()
+  maju(1)
+}`,
+      lvl_04: `maju(2)
+jika (adaJalanDiDepan) {
+  maju(1)
+  belokKanan()
+  maju(1)
+} jikaTidak {
+  jika (adaJalanDiKiri) {
+    belokKiri()
+    maju(1)
+    belokKanan()
+    maju(1)
+    belokKanan()
+    maju(2)
+  } jikaTidak {
+    belokKanan()
+    maju(1)
+  }
+}`,
+      lvl_05: `maju(1)
+ulang(3) {
+  belokKiri()
+  maju(1)
+  belokKanan()
+  maju(1)
+}`,
+      lvl_06: `selama (belumDiTujuan) {
+  jika (adaJalanDiDepan) {
+    maju(1)
+  } jikaTidak {
+    jika (adaJalanDiKiri) {
+      belokKiri()
+    } jikaTidak {
+      belokKanan()
+    }
+  }
+}`,
     };
 
     for (const level of levels) {
@@ -97,13 +179,15 @@ describe('compiler engine', () => {
       if (!result.ok) {
         throw new Error(`${level.level_id}: ${result.error.message}`);
       }
-      expect(result.reachedGoal).toBe(true);
-      expect(result.finalNode).toBe(level.goal);
-      expect(
-        result.trajectory
-          .filter((step) => step.action === 'MOVE')
-          .every((step) => (step.geometry?.length ?? 0) >= 2),
-      ).toBe(true);
+      expect(result.success).toBe(true);
+      expect(result.runs.every((run) => run.reachedGoal && run.finalNode === level.goal)).toBe(true);
+      for (const run of result.runs) {
+        expect(
+          run.trajectory
+            .filter((step) => step.action === 'MOVE')
+            .every((step) => (step.geometry?.length ?? 0) >= 2),
+        ).toBe(true);
+      }
       for (const edge of level.edges) {
         for (const [longitude, latitude] of edge.geometry ?? []) {
           if (!isNearOfflineRoad(longitude, latitude)) {
@@ -129,6 +213,66 @@ describe('compiler engine', () => {
     }
   });
 
+  it('validates variant count, unique IDs, closed edges, and reasons', () => {
+    const emptyVariants: LevelData = {
+      ...level01,
+      variants: [],
+    };
+    const tooManyVariants: LevelData = {
+      ...level01,
+      variants: ['one', 'two', 'three', 'four'].map(makeVariant),
+    };
+    const duplicateIds: LevelData = {
+      ...level01,
+      variants: [makeVariant('same'), makeVariant('same')],
+    };
+    const unknownClosedEdge: LevelData = {
+      ...level01,
+      variants: [{ id: 'closed', closed: [['A', 'missing']] }],
+    };
+    const invalidReason: LevelData = {
+      ...level01,
+      variants: [makeVariant('reason')],
+    };
+    Reflect.set(invalidReason.variants![0], 'reason', 123);
+    const invalidClosedList: LevelData = {
+      ...level01,
+      variants: [makeVariant('closed-list')],
+    };
+    Reflect.set(invalidClosedList.variants![0], 'closed', null);
+    const invalidId: LevelData = {
+      ...level01,
+      variants: [makeVariant('invalid-id')],
+    };
+    Reflect.set(invalidId.variants![0], 'id', 123);
+
+    for (const invalidLevel of [
+      emptyVariants,
+      tooManyVariants,
+      duplicateIds,
+      unknownClosedEdge,
+      invalidReason,
+      invalidClosedList,
+      invalidId,
+    ]) {
+      const result = compileProgram('maju(1)', invalidLevel);
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('E10');
+      }
+    }
+  });
+
+  it('accepts three valid variants', () => {
+    const result = compileProgram('maju(1)', {
+      ...level01,
+      variants: ['one', 'two', 'three'].map(makeVariant),
+    });
+
+    expect(result.ok).toBe(true);
+  });
+
   it('requires one statement per line and enforces the execution limit', () => {
     const sameLine = compileProgram('maju(1); belokKanan()', level01);
     const overLimit = compileProgram('maju(1)\nbelokKanan()', {
@@ -137,10 +281,34 @@ describe('compiler engine', () => {
     });
 
     expect(sameLine.ok).toBe(false);
-    expect(overLimit.ok).toBe(false);
-    if (!sameLine.ok && !overLimit.ok) {
+    if (!sameLine.ok) {
       expect(sameLine.error.code).toBe('E08');
-      expect(overLimit.error).toMatchObject({ code: 'E07', line: 2 });
+    }
+    expect(overLimit.ok).toBe(true);
+    if (overLimit.ok) {
+      expect(overLimit.runs[0]).toMatchObject({
+        status: 'LIMIT',
+        limitLine: 2,
+        finalNode: 'B',
+        trajectory: [{ action: 'MOVE', nodeId: 'B' }],
+      });
+    }
+  });
+
+  it('applies the statement limit independently to each variant', () => {
+    const result = compileProgram('maju(1)', {
+      ...level01,
+      max_statements: 1,
+      variants: [makeVariant('one'), makeVariant('two')],
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.success).toBe(true);
+      expect(result.runs.map(({ status }) => status)).toEqual([
+        'FINISHED',
+        'FINISHED',
+      ]);
     }
   });
 
@@ -151,8 +319,9 @@ describe('compiler engine', () => {
     if (!result.ok) {
       return;
     }
-    expect(result.crashed).toBe(true);
-    expect(result.trajectory.at(-1)).toMatchObject({
+    expect(result.runs[0].crashed).toBe(true);
+    expect(result.runs[0].status).toBe('CRASH');
+    expect(result.runs[0].trajectory.at(-1)).toMatchObject({
       action: 'CRASH',
       nodeId: 'A',
     });
@@ -160,6 +329,23 @@ describe('compiler engine', () => {
 
   it('counts only lines containing statements', () => {
     expect(countLoc('maju(1); # one\n\n# note\nbelokKanan()')).toBe(2);
+  });
+
+  it('counts nested block openers and else openers but not standalone braces', () => {
+    const source = `selama (belumDiTujuan) {
+  jika (adaJalanDiDepan) {
+    maju(1)
+  } jikaTidak {
+    jika (adaJalanDiKiri) {
+      belokKiri()
+    } jikaTidak {
+      belokKanan()
+    }
+  }
+}`;
+
+    expect(countLoc(source)).toBe(8);
+    expect(countLoc('maju(1)\n} # close block\n# comment only')).toBe(1);
   });
 
   it('compiles a 50-statement program within the 100 ms target', () => {
@@ -200,17 +386,65 @@ describe('compiler engine', () => {
     if (!result.ok) {
       return;
     }
-    expect(result.reachedGoal).toBe(true);
-    expect(result.finalNode).toBe('D');
+    expect(result.success).toBe(true);
+    expect(result.runs[0].reachedGoal).toBe(true);
+    expect(result.runs[0].finalNode).toBe('D');
+  });
+
+  it('evaluates belumDiTujuan as the inverse of diTujuan', () => {
+    const level: LevelData = {
+      level_id: 'condition_test',
+      title: 'Condition test',
+      mission: 'Test destination condition',
+      start_label: 'Start',
+      goal_label: 'Goal',
+      allowed_commands: ['maju'],
+      optimal_loc: 1,
+      start: { node: 'A', bearing: 90 },
+      goal: 'B',
+      nodes: {
+        A: [107.607, -6.9215] as [number, number],
+        B: [107.608, -6.9215] as [number, number],
+      },
+      edges: [
+        { from: 'A', to: 'B', bearing: 90 },
+        { from: 'B', to: 'A', bearing: 270 },
+      ],
+    };
+    const beforeGoal = compileProgram(
+      'selama (belumDiTujuan) {\n  maju(1)\n}',
+      level,
+    );
+    const alreadyAtGoal = compileProgram(
+      'selama (belumDiTujuan) {\n  maju(1)\n}',
+      { ...level, start: { node: 'B', bearing: 90 } },
+    );
+
+    expect(beforeGoal.ok).toBe(true);
+    if (!beforeGoal.ok) {
+      return;
+    }
+    expect(beforeGoal.runs[0].reachedGoal).toBe(true);
+    expect(beforeGoal.runs[0].finalNode).toBe('B');
+    expect(beforeGoal.runs[0].trajectory).toHaveLength(1);
+
+    expect(alreadyAtGoal.ok).toBe(true);
+    if (!alreadyAtGoal.ok) {
+      return;
+    }
+    expect(alreadyAtGoal.runs[0].reachedGoal).toBe(true);
+    expect(alreadyAtGoal.runs[0].finalNode).toBe('B');
+    expect(alreadyAtGoal.runs[0].trajectory).toHaveLength(0);
   });
 
   it('prevents infinite loops during execution', () => {
     const script = 'selama(adaJalanDiDepan) {\n belokKanan()\n belokKiri()\n}';
     const result = compileProgram(script, level01);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('E07');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.runs[0].status).toBe('LIMIT');
+      expect(result.runs[0].limitLine).toBe(2);
     }
   });
 });

@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { levels } from '@/data/levels';
 import { compileProgram } from '@/engine/compiler/compile';
-import type { LevelData } from '@/engine/compiler/types';
+import type { LevelData, RunSummary } from '@/engine/compiler/types';
 import type { StarRating } from '@/engine/scoring';
 import { scoreResult } from '@/engine/scoring';
 
@@ -157,28 +157,52 @@ export function GameScreen({
       onComplete(level.level_id, stars);
     }
 
-    for (const step of result.trajectory) {
-      setBearing(step.bearing);
-      if (step.action === 'CRASH') {
-        break;
+    let failedRun: RunSummary | undefined;
+    for (const run of result.runs) {
+      setCoordinate(level.nodes[level.start.node]);
+      setBearing(level.start.bearing);
+      setMovementPath(null);
+
+      for (const step of run.trajectory) {
+        setBearing(step.bearing);
+        if (step.action === 'CRASH') {
+          break;
+        }
+        if (step.action === 'MOVE') {
+          setCoordinate(step.coordinate);
+          setMovementPath(step.geometry ?? [step.coordinate]);
+          await waitForAnimation(animationDuration);
+        } else {
+          setMovementPath(null);
+          await waitForAnimation(300);
+        }
       }
-      if (step.action === 'MOVE') {
-        setCoordinate(step.coordinate);
-        setMovementPath(step.geometry ?? [step.coordinate]);
-        await waitForAnimation(animationDuration);
-      } else {
-        setMovementPath(null);
-        await waitForAnimation(300);
+
+      if (run.status !== 'FINISHED' || !run.reachedGoal) {
+        failedRun = run;
+        break;
       }
     }
 
-    if (result.crashed) {
+    if (failedRun) {
       Keyboard.dismiss();
       setOutcome('');
-      setStoppedModal(
-        `Motor menabrak di simpang ${result.finalNode}. Kamu mendapat 0 bintang. Coba ubah langkah pada baris ${result.trajectory.at(-1)?.line ?? 1}.`,
-      );
-    } else if (result.reachedGoal && stars !== 0) {
+      const variantLabel = failedRun.reason ?? failedRun.variantId;
+      if (failedRun.status === 'LIMIT') {
+        setErrorLine(failedRun.limitLine ?? null);
+        setStoppedModal(
+          `Varian ${variantLabel}: E07 — batas ${level.max_statements ?? 500} statement terlampaui pada baris ${failedRun.limitLine ?? '?'}. Kamu mendapat 0 bintang.`,
+        );
+      } else if (failedRun.crashed) {
+        setStoppedModal(
+          `Varian ${variantLabel}: motor menabrak di simpang ${failedRun.finalNode}. Kamu mendapat 0 bintang. Coba ubah langkah pada baris ${failedRun.trajectory.at(-1)?.line ?? 1}.`,
+        );
+      } else {
+        setStoppedModal(
+          `Varian ${variantLabel}: motor berhenti di simpang ${failedRun.finalNode}. Kamu mendapat 0 bintang karena belum sampai tujuan.`,
+        );
+      }
+    } else if (result.success && stars !== 0) {
       Keyboard.dismiss();
       setOutcome('');
       setScoreModal({
@@ -190,7 +214,7 @@ export function GameScreen({
       Keyboard.dismiss();
       setOutcome('');
       setStoppedModal(
-        `Motor berhenti di simpang ${result.finalNode}. Kamu mendapat 0 bintang karena belum sampai tujuan.`,
+        'Hasil eksekusi tidak konsisten: tidak semua varian mencapai tujuan. Kamu mendapat 0 bintang.',
       );
     }
     setRunning(false);

@@ -16,6 +16,7 @@ export const CONDITIONS = [
   'adaJalanDiKiri',
   'adaJalanDiKanan',
   'diTujuan',
+  'belumDiTujuan',
 ] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -80,6 +81,12 @@ export interface RoadEdge {
   geometry?: [number, number][];
 }
 
+export interface LevelVariant {
+  id: string;
+  closed: [string, string][];
+  reason?: string;
+}
+
 export interface LevelData {
   level_id: string;
   title: string;
@@ -87,12 +94,14 @@ export interface LevelData {
   start_label: string;
   goal_label: string;
   allowed_commands: CommandName[];
+  allowed_controls?: string[];
   optimal_loc: number;
   star_thresholds?: {
     three: number;
     two: number;
   };
   max_statements?: number;
+  variants?: LevelVariant[];
   start: {
     node: string;
     bearing: number;
@@ -114,6 +123,20 @@ export interface TrajectoryStep {
   line: number;
 }
 
+export type RunStatus = 'FINISHED' | 'CRASH' | 'LIMIT';
+
+export interface RunSummary {
+  variantId: string;
+  reason?: string;
+  status: RunStatus;
+  trajectory: TrajectoryStep[];
+  finalNode: string;
+  finalBearing: number;
+  reachedGoal: boolean;
+  crashed: boolean;
+  limitLine?: number;
+}
+
 export type CompileErrorCode =
   | 'E01'
   | 'E02'
@@ -131,16 +154,8 @@ export interface CompileError {
   message: string;
 }
 
-export interface RunSummary {
-  trajectory: TrajectoryStep[];
-  finalNode: string;
-  finalBearing: number;
-  reachedGoal: boolean;
-  crashed: boolean;
-}
-
 export type CompileResult =
-  | ({ ok: true; loc: number } & RunSummary)
+  | { ok: true; loc: number; success: boolean; runs: RunSummary[] }
   | { ok: false; loc: number; error: CompileError };
 
 export class EngineError extends Error {

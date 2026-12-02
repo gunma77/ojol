@@ -36,6 +36,8 @@ function processLevelData(levelJson: any, fileName: string): LevelData {
   return {
     ...levelJson,
     allowed_commands: allowedCommands,
+    allowed_controls: levelJson.allowed_controls,
+    variants: levelJson.variants,
     nodes,
   };
 }
