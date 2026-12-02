@@ -1,16 +1,14 @@
+import { useEvent } from "expo";
+import type { AudioSource } from "expo-audio";
+import { createAudioPlayer } from "expo-audio";
+import { Image } from "expo-image";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useEvent } from "expo";
-import { createAudioPlayer } from "expo-audio";
-import type { AudioSource } from "expo-audio";
-import { VideoView, useVideoPlayer } from "expo-video";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { levels } from "@/data/levels";
-
-import { RoadMap } from "../map/RoadMap";
-import { PersistenceErrorNotice } from "../storage/PersistenceErrorNotice";
 import { PopPressable as Pressable } from "../audio/pop-sound";
+import { PersistenceErrorNotice } from "../storage/PersistenceErrorNotice";
 
 interface VisualNovelScreenProps {
   persistenceError: string | null;
@@ -18,7 +16,6 @@ interface VisualNovelScreenProps {
   onComplete: () => void;
 }
 
-const firstLevel = levels[0];
 const dialogue = [
   "Halo! Aku Kang Asep. Kamu driver baru, ya? Tenang, hari ini kita narik bareng.",
   "Nah, pesanan pertama masuk. Jemput penumpangnya di Alun-Alun Bandung, lalu antar ke Gedung Merdeka.",
@@ -40,7 +37,6 @@ export function VisualNovelScreen({
 }: VisualNovelScreenProps) {
   const [dialogueIndex, setDialogueIndex] = useState(0);
   const finalDialogue = dialogueIndex === dialogue.length - 1;
-  const startCoordinate = firstLevel.nodes[firstLevel.start.node];
   const player = useVideoPlayer(
     require("../../../assets/videos/homepage-video.mp4"),
     (videoPlayer) => {
@@ -90,19 +86,29 @@ export function VisualNovelScreen({
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <RoadMap
-          level={firstLevel}
-          coordinate={startCoordinate}
-          bearing={firstLevel.start.bearing}
-          movementPath={null}
-          runSequence={0}
-        />
-        <View style={styles.mapVeil} />
+        {videoStatus === "readyToPlay" ? (
+          <VideoView
+            player={player}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            nativeControls={false}
+            surfaceType="textureView"
+          />
+        ) : (
+          <View style={styles.videoLoading}>
+            <Text style={styles.videoFallbackText}>
+              {videoStatus === "error"
+                ? "Video tidak dapat diputar"
+                : "Memuat adegan..."}
+            </Text>
+          </View>
+        )}
+        <View style={styles.videoVeil} />
       </View>
 
-      <View style={styles.content}>
+      <SafeAreaView style={styles.content}>
         <View style={styles.topBar}>
           <Pressable
             accessibilityRole="button"
@@ -111,87 +117,81 @@ export function VisualNovelScreen({
           >
             <Text style={styles.backButtonText}>‹ Kembali</Text>
           </Pressable>
-          <Text style={styles.chapter}>PESANAN PERTAMA</Text>
           <PersistenceErrorNotice message={persistenceError} />
         </View>
 
-        <View style={styles.characterScene}>
-          <View style={styles.videoFrame}>
-            {videoStatus === "readyToPlay" ? (
-              <VideoView
-                player={player}
-                style={styles.video}
-                contentFit="contain"
-                nativeControls={false}
-                surfaceType="textureView"
-              />
-            ) : (
-              <Text style={styles.videoFallbackText}>
-                {videoStatus === "error"
-                  ? "Video tidak dapat diputar"
-                  : "Memuat adegan..."}
+        <View style={styles.dialogueArea}>
+          <Image
+            source={require("../../../assets/images/kang-asep.png")}
+            style={styles.kangAsepImage}
+            contentFit="contain"
+            accessibilityLabel="Kang Asep"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Kang Asep berkata: ${dialogue[dialogueIndex]}. ${
+              finalDialogue
+                ? "Ketuk untuk memulai tantangan pertama."
+                : "Ketuk untuk lanjut."
+            }`}
+            onPress={advanceDialogue}
+            style={({ pressed }) => [
+              styles.dialogueBox,
+              pressed && styles.dialoguePressed,
+            ]}
+          >
+            <View style={styles.dialogueHeader}>
+              <View>
+                <Text style={styles.speakerRole}>DRIVER SENIOR</Text>
+                <Text style={styles.speakerName}>Kang Asep</Text>
+              </View>
+              <Text style={styles.dialogueCount}>
+                {String(dialogueIndex + 1).padStart(2, "0")} /{" "}
+                {String(dialogue.length).padStart(2, "0")}
+              </Text>
+            </View>
+            <Text style={styles.dialogueText}>{dialogue[dialogueIndex]}</Text>
+            {audioError && (
+              <Text style={styles.audioErrorText}>
+                Suara dialog gagal diputar: {audioError}
               </Text>
             )}
-          </View>
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Kang Asep berkata: ${dialogue[dialogueIndex]}. ${
-            finalDialogue
-              ? "Ketuk untuk memulai tantangan pertama."
-              : "Ketuk untuk lanjut."
-          }`}
-          onPress={advanceDialogue}
-          style={({ pressed }) => [
-            styles.dialogueBox,
-            pressed && styles.dialoguePressed,
-          ]}
-        >
-          <View style={styles.dialogueHeader}>
-            <View>
-              <Text style={styles.speakerRole}>DRIVER SENIOR</Text>
-              <Text style={styles.speakerName}>Kang Asep</Text>
+            <View style={styles.dialogueFooter}>
+              <Text style={styles.tapHint}>
+                {finalDialogue
+                  ? "KETUK UNTUK MULAI TANTANGAN PERTAMA"
+                  : "KETUK UNTUK LANJUT"}
+              </Text>
+              <Text style={styles.nextIcon}>›</Text>
             </View>
-            <Text style={styles.dialogueCount}>
-              {String(dialogueIndex + 1).padStart(2, "0")} /{" "}
-              {String(dialogue.length).padStart(2, "0")}
-            </Text>
-          </View>
-          <Text style={styles.dialogueText}>{dialogue[dialogueIndex]}</Text>
-          {audioError && (
-            <Text style={styles.audioErrorText}>
-              Suara dialog gagal diputar: {audioError}
-            </Text>
-          )}
-          <View style={styles.dialogueFooter}>
-            <Text style={styles.tapHint}>
-              {finalDialogue
-                ? "KETUK UNTUK MULAI TANTANGAN PERTAMA"
-                : "KETUK UNTUK LANJUT"}
-            </Text>
-            <Text style={styles.nextIcon}>›</Text>
-          </View>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#eaf0e9",
+    backgroundColor: "#101814",
   },
-  mapVeil: {
+  videoVeil: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#f5f8f2d9",
+    backgroundColor: "rgba(8, 18, 11, 0.32)",
+  },
+  videoLoading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#101814",
   },
   content: {
     flex: 1,
     justifyContent: "space-between",
     paddingHorizontal: 18,
     paddingBottom: 10,
+    zIndex: 1,
   },
   topBar: {
     minHeight: 52,
@@ -213,61 +213,33 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   chapter: {
-    color: "#617269",
+    color: "#ffffff",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.8,
-  },
-  characterScene: {
-    flex: 1,
-    minHeight: 210,
-    maxHeight: 350,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  videoFrame: {
-    width: "100%",
-    maxWidth: 360,
-    aspectRatio: 16 / 9,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#ffffff",
-    backgroundColor: "#ffffff",
-    elevation: 4,
-    shadowColor: "#10251d",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-  },
-  video: {
-    width: "100%",
-    height: "100%",
-  },
-  locationTag: {
-    position: "absolute",
-    right: 8,
-    bottom: 14,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "#ffffffed",
+    textShadowColor: "#000000aa",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   videoFallbackText: {
-    color: "#59665f",
+    color: "#ffffff",
     fontSize: 12,
     fontWeight: "700",
   },
-  locationText: {
-    color: "#38634d",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.7,
+  dialogueArea: {
+    position: "relative",
+  },
+  kangAsepImage: {
+    position: "absolute",
+    top: -100,
+    left: 8,
+    width: 112,
+    height: 112,
+    zIndex: 0,
   },
   dialogueBox: {
     gap: 12,
+    zIndex: 1,
     padding: 18,
     borderRadius: 20,
     borderWidth: 1,

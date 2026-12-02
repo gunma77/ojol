@@ -1,10 +1,8 @@
-# TODO — CodePath: Ojol Edition
+# TODO — OJOL Bandung
 
-Daftar kerja diturunkan dari SPMP Bagian 4 (WBS) dan Bagian 5 (Linimasa). Centang saat selesai.
+Status implementasi dan verifikasi fitur. Dokumen teknis terkait: [`.docs/technical.md`](.docs/technical.md), [`.docs/design.md`](.docs/design.md), dan [`.docs/adr.md`](.docs/adr.md).
 
-> **[Usulan]** = tugas tambahan penyusun. Kode `OQ-xx` merujuk ke `prd.md`. Peran: **LA** = Lead Architect, **CE** = Compiler Engine Developer, **MA** = Map & Animation Developer, **UI** = UI & Text Editor Developer.
-
-> **Progress 18 November 2026:** implementasi Minggu 4 dan development build Android selesai; 15 tes lulus. Aplikasi menjalankan entry point JavaScript, tetapi layar emulator tetap hitam, sehingga verifikasi keyboard, animasi/peta, dan mode offline belum dapat dilakukan.
+> **Status terakhir:** alur beranda → cerita → tantangan, editor, peta, progres, audio, dan pengalaman menjalankan tantangan sudah tersedia di kode. Pemeriksaan otomatis terakhir yang tercatat: 5 test suite / 19 tes lulus, TypeScript lulus, lint tanpa error dengan 3 warning. Uji akhir di perangkat dan APK release belum terkonfirmasi. Laporan Android 1 Desember adalah snapshot historis; lihat [`docs/android-diagnosis.md`](docs/android-diagnosis.md).
 
 ---
 
@@ -30,7 +28,7 @@ Beberapa tugas tidak bisa selesai tanpa keputusan ini. Targetkan selesai sebelum
   - [x] **[Usulan]** Tipe hasil kompilasi (sukses atau error dengan `line` dan `message`)
 - [x] **[Usulan]** Konfigurasi TypeScript, lint, dan runner tes (Jest)
 - [x] **[Usulan]** Satu level contoh (`lvl_01`) dalam JSON sebagai data uji bersama
-- [ ] **[Usulan]** Lengkapi tanggal dan versi pada dokumen SRS/SDD/SPMP (dokumen sumber belum tersedia di `.docs/`)
+- [ ] Lengkapi dokumentasi sumber SRS/SDD/SPMP bila dokumen tersebut tersedia
 
 ## Minggu 2 — Lexer dan Peta (WBS 2.1, 3.1) · Target: Lexer berfungsi, peta tampil
 
@@ -59,24 +57,28 @@ Beberapa tugas tidak bisa selesai tanpa keputusan ini. Targetkan selesai sebelum
   - [ ] Verifikasi NFR-02 (tanpa UI freeze)
 - [x] **2.3** (CE) Mesin penilai berbasis LOC (FR-10 sampai FR-12)
 - [x] **[Usulan]** Penyimpanan progres dan draf (FR-13): bintang terbaik, status gembok, teks terakhir
-- [x] **[Usulan]** Layar Daftar Level dengan status gembok
+- [x] Daftar tantangan dengan status progres dan bintang
 
 ## Minggu 5 — Integrasi, Pengujian, Distribusi (WBS 5.0) · Target: pengujian dan rilis APK
 
 - [x] **[Tambahan ADR-09]** Tetapkan tata bahasa/kondisi loop, implementasikan percabangan dan perulangan pada compiler, lalu sediakan satu level per materi dengan tes unit.
-- [x] **5.1** (Semua) Gabungkan Editor Teks, Kompilator, dan Peta dalam satu layar — layar awal sudah dirangkai; verifikasi native tertunda
-- [x] **5.2** (Semua) Black-box testing: ketik teks asal untuk memeriksa validasi error
+- [x] **5.1** Gabungkan Editor, Kompilator, dan Peta dalam layar permainan
+- [x] **[Tambahan]** Alur beranda, visual novel, dan masuk langsung ke tantangan pertama
+- [x] **[Tambahan]** Thumbnail tantangan, bottom sheet interaktif, hitung mundur, dan audio
+- [x] **[Tambahan]** Penyimpanan progres dan draf melalui AsyncStorage
+- [ ] **5.2** Verifikasi alur lengkap di perangkat Android; tes unit bukan pengganti uji runtime
+  - [x] Tes otomatis engine: 5 suite / 19 tes pada pemeriksaan terakhir yang tercatat
   - [ ] **[Usulan]** Ukur waktu kompilasi terhadap NFR-01 (≤ 100 ms)
   - [ ] **[Usulan]** Uji pada perangkat Android fisik (versi 8.0 ke atas)
   - [ ] **[Usulan]** Uji coba dengan beberapa siswa dan catat titik macet
-- [ ] **5.3** (LA) Distribusi `.apk` melalui EAS Build
+- [ ] **5.3** Buat dan verifikasi APK release; EAS dan build lokal belum terkonfirmasi berhasil
 
 ## Risiko yang Dipantau (SPMP)
 
 - [x] Pesan error ramah dan jelas (risiko 1)
-- [ ] Keyboard tidak menutupi peta (risiko 2)
+- [ ] Verifikasi keyboard dan bottom sheet tidak menutupi peta pada perangkat (risiko 2)
 - [x] Batas 50 baris / 1000 karakter diberlakukan di editor (risiko 3)
-- [ ] **[Usulan]** Peta offline terbukti bekerja sebelum Minggu 3 (risiko 4)
+- [ ] Peta offline terbukti bekerja pada perangkat (risiko 4)
 
 ## Definisi Selesai **[Usulan]**
 
@@ -85,4 +87,4 @@ Sebuah tugas dianggap selesai jika:
 1. Kodenya berjalan di perangkat atau emulator Android.
 2. Ada tes otomatis untuk logika engine yang disentuh (lulus).
 3. Kebutuhan terkait (FR/NFR) terpenuhi dan dicatat di PR.
-4. Dokumen yang terdampak (`technical.md`, kontrak data) sudah diperbarui.
+4. Dokumen yang terdampak (`.docs/technical.md`, kontrak data) sudah diperbarui.
